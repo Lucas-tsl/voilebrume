@@ -78,7 +78,7 @@ static float3 eclaire(Matiere m, float3 p, constant Cadre &c, depth2d_array<floa
 struct VB { float4 pos [[position]]; float3 monde, loc, lum; float2 uv; int face [[flat]]; int masque [[flat]]; int couche [[flat]]; };
 static VB sommetBloc(uchar4 a, uchar4 b) {
     VB o; int coin = a.w; o.face = b.w & 7; o.masque = b.w >> 3; o.couche = b.x;
-    o.uv = float2(coin & 1, (coin >> 1) & 1); o.lum = float3(b.y / 250., b.z / 250., float(coin >> 2) / 3.); o.loc = float3(a.xyz);
+    o.uv = float2(coin & 1, (coin >> 1) & 1); o.lum = float3(b.y / 250., b.z / 250., float((coin >> 2) & 3) / 3.); o.loc = float3(a.xyz) + float3(0., (coin & 32) ? .5 : 0., 0.);
     return o;
 }
 static float3 anime(float3 p, int couche, int face, float t) {
@@ -140,7 +140,7 @@ fragment float4 blocF(VB i [[stage_in]], constant Cadre &c [[buffer(1)]], textur
 fragment float4 clairF(VB i [[stage_in]], constant Cadre &c [[buffer(1)]], texture2d_array<float> tc [[texture(0)]], texture2d_array<float> tr [[texture(1)]], depth2d_array<float> to [[texture(2)]]) { return fragBloc(i, c, tc, tr, to, true); }
 struct VO { float4 pos [[position]]; };
 vertex VO ombreV(uint id [[vertex_id]], const device uchar4 *v [[buffer(0)]], constant float4x4 &vp [[buffer(1)]], constant float4 &org [[buffer(2)]]) {
-    uchar4 a = v[id * 2], b = v[id * 2 + 1]; return { vp * float4(anime(float3(a.xyz) + org.xyz, b.x, b.w & 7, org.w), 1.) };
+    uchar4 a = v[id * 2], b = v[id * 2 + 1]; return { vp * float4(anime(float3(a.xyz) + float3(0., (a.w & 32) ? .5 : 0., 0.) + org.xyz, b.x, b.w & 7, org.w), 1.) };
 }
 
 // MARK: herbes et feuilles

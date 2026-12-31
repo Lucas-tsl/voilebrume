@@ -19,7 +19,10 @@ public protocol Milieu {
     func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool
     func eau(_ x: Double, _ y: Double, _ z: Double) -> Bool
     func estSouffleur(_ x: Double, _ y: Double, _ z: Double) -> Bool
+    /// La case ne contient-elle qu'un demi-bloc, posé au fond ?
+    func demi(_ x: Int, _ y: Int, _ z: Int) -> Bool
 }
+public extension Milieu { func demi(_ x: Int, _ y: Int, _ z: Int) -> Bool { false } }
 
 /// Un fil de calcul, avec son générateur et son mailleur.
 private final class Ouvrier: @unchecked Sendable {
@@ -68,6 +71,7 @@ public final class Monde: Milieu {
         return Int(b[idx(x - p.cx * T, y, z - p.cz * T)])
     }
     public func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { BLOQUE[bloc(x, y, z)] }
+    public func demi(_ x: Int, _ y: Int, _ z: Int) -> Bool { DEMI[bloc(x, y, z)] }
     public func eau(_ x: Double, _ y: Double, _ z: Double) -> Bool { bloc(bas(x), bas(y), bas(z)) == B.eau }
     public func estSouffleur(_ x: Double, _ y: Double, _ z: Double) -> Bool { bloc(bas(x), bas(y), bas(z)) == B.souffleur }
     /// Pour les monstres, le rideau de brume et l'eau sont des murs.
@@ -85,7 +89,7 @@ public final class Monde: Milieu {
     /// Premier sol sous un point, ou nil au-dessus du vide.
     public func solSous(_ x: Double, _ y: Double, _ z: Double) -> Double? {
         var k = min(H - 1, bas(y)); let fx = bas(x), fz = bas(z)
-        while k > 0 { if OPAQUE[bloc(fx, k, fz)] { return Double(k + 1) }; k -= 1 }
+        while k > 0 { let b = bloc(fx, k, fz); if OPAQUE[b] { return Double(k + 1) }; if DEMI[b] { return Double(k) + 0.5 }; k -= 1 }
         return nil
     }
 

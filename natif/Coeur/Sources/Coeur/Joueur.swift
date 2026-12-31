@@ -17,7 +17,11 @@ public final class Joueur {
 
     func occupe(_ m: Milieu) -> Bool { occupe(m, x, y, z) }
     func occupe(_ m: Milieu, _ x: Double, _ y: Double, _ z: Double) -> Bool {
-        for i in bas(x - LARG)...bas(x + LARG) { for k in bas(z - LARG)...bas(z + LARG) { for j in bas(y + 1e-4)...bas(y + HAUT) where m.solide(i, j, k) { return true } } }
+        for i in bas(x - LARG)...bas(x + LARG) { for k in bas(z - LARG)...bas(z + LARG) { for j in bas(y + 1e-4)...bas(y + HAUT) where m.solide(i, j, k) {
+            // Une dalle n'occupe que la moitié basse de sa case.
+            if m.demi(i, j, k) && y + 1e-4 >= Double(j) + 0.5 { continue }
+            return true
+        } } }
         return false
     }
     func avance(_ dt: Double, _ c: Commandes, _ lacet: Double, _ m: Milieu) {
@@ -47,8 +51,9 @@ public final class Joueur {
         auSol = false
         if occupe(m, x, ny, z) {
             if vy < 0 {
-                y = ny.rounded(.down) + 1
-                if occupe(m) { y = y.rounded(.up) }
+                let demi = ny.rounded(.down) + 0.5
+                y = demi > ny && !occupe(m, x, demi, z) ? demi : ny.rounded(.down) + 1
+                if occupe(m) { y = (y * 2).rounded(.up) / 2; if occupe(m) { y = y.rounded(.up) } }
                 auSol = true
                 if !avant && chute < -5 { evenement = .atterrit }
             }
@@ -66,8 +71,8 @@ public final class Joueur {
         // En nageant contre une berge, on s'y hisse.
         if m.eau(x, y + 0.2, z) && vy > 0 { vy = max(vy, 6.5) }
         // Enjambe un bloc sans avoir à sauter.
-        let y1 = (y + 1e-3).rounded(.down) + 1
-        if auSol && !occupe(m, nx, y1, nz) && !occupe(m, x, y1, z) { lissage += y - y1; x = nx; z = nz; y = y1; return }
+        let pied = ((y + 1e-3) * 2).rounded(.down) / 2
+        for h in [0.5, 1.0] { let y1 = pied + h; if auSol && !occupe(m, nx, y1, nz) && !occupe(m, x, y1, z) { lissage += y - y1; x = nx; z = nz; y = y1; return } }
         if surX { vx = 0 } else { vz = 0 }
     }
 }

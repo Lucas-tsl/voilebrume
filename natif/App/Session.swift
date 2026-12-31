@@ -148,7 +148,7 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
         let n = 96, T = Textures.cote, ech = Double(Textures.cote) * 0.234; var o = [UInt8](repeating: 255, count: n * n * 4)
         for y in 0..<n { for x in 0..<n { // petite sphère éclairée du haut
             let u = Double(x) / 95 * 2 - 1, v = Double(y) / 95 * 2 - 1, z = max(0, 1 - u * u - v * v).squareRoot(), l = 0.5 + 0.75 * max(0, -v * 0.6 + z * 0.6 - u * 0.35)
-            let s = (Textures.couche(m, Textures.flanc) * T * T + ((T - 1 - Int((v * (1.35 - 0.35 * z) + 1.4) * ech) % T)) * T + Int((u * (1.35 - 0.35 * z) + 1.4) * ech) % T) * 4, e = Double(px[s + 3]) / 255
+            let s = (Textures.couche(apparence(m), Textures.flanc) * T * T + ((T - 1 - Int((v * (1.35 - 0.35 * z) + 1.4) * ech) % T)) * T + Int((u * (1.35 - 0.35 * z) + 1.4) * ech) % T) * 4, e = Double(px[s + 3]) / 255
             for c in 0..<3 { o[(y * n + x) * 4 + c] = UInt8(min(255, Double(px[s + c]) * (l + e * 0.6) + pow(max(0, -v * 0.5 + z * 0.8 - u * 0.3), 24) * 70)) }
         } }
         let i = CGDataProvider(data: Data(o) as CFData).flatMap { CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }

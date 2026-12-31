@@ -18,7 +18,7 @@ public struct Matiere: Sendable {
     }
 }
 public enum B {
-    public static let vide = 0, mousse = 1, terreau = 2, feuilletee = 3, basalte = 4, sel = 5, poudre = 6, corail = 7, lilas = 8, ruban = 9, voile = 10, verre = 11, ambre = 12, eclat = 13, souffleur = 14, tresse = 15, ondulee = 16, lanterne = 17, vitrail = 18, socle = 19, coeur = 20, coeurVif = 21, poli = 22, cuivre = 23, etoilite = 24, rideau = 25, nid = 26, rousse = 27, eau = 28, neige = 29, etabli = 30, atre = 31, malle = 32
+    public static let vide = 0, mousse = 1, terreau = 2, feuilletee = 3, basalte = 4, sel = 5, poudre = 6, corail = 7, lilas = 8, ruban = 9, voile = 10, verre = 11, ambre = 12, eclat = 13, souffleur = 14, tresse = 15, ondulee = 16, lanterne = 17, vitrail = 18, socle = 19, coeur = 20, coeurVif = 21, poli = 22, cuivre = 23, etoilite = 24, rideau = 25, nid = 26, rousse = 27, eau = 28, neige = 29, etabli = 30, atre = 31, malle = 32, dalleTresse = 33, dalleRoche = 34, dalleBrique = 35, dallePoli = 36
 }
 public let MATIERES: [Matiere] = [
     Matiere("Vide", 0x000000, .infinity, .mou, transparent: true, posable: false),
@@ -54,6 +54,10 @@ public let MATIERES: [Matiere] = [
     Matiere("Établi d’accordeur", 0xa97c52, 0.7, .bois),
     Matiere("Âtre à braise", 0x8a8078, 1.2, .pierre, lueur: 5),
     Matiere("Malle de brume", 0x9c7a5a, 0.7, .bois),
+    Matiere("Dalle de ruban tressé", 0xb98a5c, 0.4, .bois, transparent: true),
+    Matiere("Dalle de roche", 0x908c84, 0.8, .pierre, transparent: true),
+    Matiere("Dalle de brique", 0xbd6a50, 0.7, .pierre, transparent: true),
+    Matiere("Dalle de basalte poli", 0x565c78, 0.8, .pierre, transparent: true),
 ]
 
 /// Objets tenus en main. Leurs identifiants commencent à 100 pour ne jamais croiser une matière.
@@ -118,6 +122,10 @@ public let RECETTES: [Recette] = [
     Recette(sortie: O.mante1, quantite: 1, cout: [(B.voile, 8), (B.tresse, 4)]),
     Recette(sortie: O.mante2, quantite: 1, cout: [(O.mante1, 1), (B.cuivre, 6)], poste: B.etabli),
     Recette(sortie: O.mante3, quantite: 1, cout: [(O.mante2, 1), (B.etoilite, 6)], poste: B.etabli),
+    Recette(sortie: B.dalleTresse, quantite: 2, cout: [(B.tresse, 1)]),
+    Recette(sortie: B.dalleRoche, quantite: 2, cout: [(B.feuilletee, 1)]),
+    Recette(sortie: B.dalleBrique, quantite: 2, cout: [(B.ondulee, 1)]),
+    Recette(sortie: B.dallePoli, quantite: 2, cout: [(B.poli, 1)]),
     Recette(sortie: B.etabli, quantite: 1, cout: [(B.ruban, 4), (B.feuilletee, 2)]),
     Recette(sortie: B.atre, quantite: 1, cout: [(B.feuilletee, 8), (B.ambre, 1)]),
     Recette(sortie: B.malle, quantite: 1, cout: [(B.tresse, 6), (B.voile, 2)]),
@@ -128,6 +136,12 @@ public let RECETTES: [Recette] = [
     Recette(sortie: B.voile, quantite: 2, cout: [(B.mousse, 2), (B.ruban, 1)]),
 ]
 public let NB = MATIERES.count
+/// Les dalles : des demi-blocs, qui prennent l'aspect de leur matière d'origine.
+public let DALLES: [Int: Int] = [B.dalleTresse: B.tresse, B.dalleRoche: B.feuilletee, B.dalleBrique: B.ondulee, B.dallePoli: B.poli]
+let DEMI: [Bool] = (0..<256).map { DALLES[$0] != nil }
+/// Matière dont un bloc emprunte les textures.
+public func apparence(_ id: Int) -> Int { DALLES[id] ?? id }
+public func estDalle(_ id: Int) -> Bool { DALLES[id] != nil }
 let OPAQUE: [Bool] = MATIERES.map { !$0.transparent } + Array(repeating: false, count: 256 - MATIERES.count)
 /// Ce qui arrête le joueur : le rideau de brume et l'eau le laissent passer.
 let BLOQUE: [Bool] = (0..<256).map { $0 < NB && $0 != B.vide && $0 != B.rideau && $0 != B.eau }

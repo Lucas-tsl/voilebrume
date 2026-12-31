@@ -72,6 +72,7 @@ final class Mailleur {
             for y in 1..<(H - 1) { for z in 0..<T { for x in 0..<T {
                 let i = x + MB + (z + MB) * W + y * A, m = Int(b[i])
                 if m == 0 { continue }
+                if DEMI[m] { dalle(b, i, x, y, z, m, &opaque); yMin = min(yMin, y); yMax = max(yMax, y); continue }
                 let transp = !OPAQUE[m]
                 for f in 0..<6 {
                     let F = FACES[f], j = i + F.n, vo = Int(b[j])
@@ -111,6 +112,23 @@ final class Mailleur {
                 }
             } } }
             return Maillage(opaque: opaque, profond: profond, clair: clair, brins: brins, yMin: yMin, yMax: yMax + 1)
+        }
+    }
+
+    /// Une dalle : la moitié basse d'un bloc. Les sommets du haut portent un drapeau « demi-hauteur » (bit 5 du coin).
+    private func dalle(_ b: UnsafePointer<UInt8>, _ i: Int, _ x: Int, _ y: Int, _ z: Int, _ m: Int, _ o: inout [UInt8]) {
+        let aspect = UInt8(apparence(m)), lc = UInt8(Int(ciel[i]) * 25), lh = UInt8(Int(halo[i]) * 25)
+        for f in 0..<6 {
+            let F = FACES[f], vo = Int(b[i + F.n])
+            // Le dessus reste toujours visible ; un flanc ou le dessous disparaît contre un bloc plein ou une autre dalle.
+            if f != 2 && (OPAQUE[vo] || (f != 3 && DEMI[vo])) { continue }
+            for c in 0..<4 {
+                let u = c == 1 || c == 2 ? 1 : 0, v = c >= 2 ? 1 : 0
+                let dy = (F.N.1 > 0 ? 1 : 0) + F.T.1 * u + F.B.1 * v
+                o.append(UInt8(x + (F.N.0 > 0 ? 1 : 0) + F.T.0 * u + F.B.0 * v)); o.append(UInt8(y)); o.append(UInt8(z + (F.N.2 > 0 ? 1 : 0) + F.T.2 * u + F.B.2 * v))
+                o.append(UInt8(u | (v << 1) | (3 << 2) | (dy > 0 ? 32 : 0)))
+                o.append(aspect); o.append(lc); o.append(lh); o.append(UInt8(f | (15 << 3)))
+            }
         }
     }
 

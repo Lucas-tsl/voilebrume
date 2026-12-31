@@ -372,7 +372,7 @@ public final class Jeu {
 
     // MARK: braises, ateliers et malles
     /// Pose les trois ateliers devant le joueur, pour contrôler leur dessin.
-    public func exposeAteliers() { auPhare(phares[0]); joueur.z += 8; faune.vide(); menaces.vide(); let x = bas(joueur.x), z = bas(joueur.z) - 3; for (i, b) in [B.etabli, B.atre, B.malle].enumerated() { let px = x - 2 + i * 2; if let sol = monde.solSous(Double(px) + 0.5, joueur.y + 6, Double(z) + 0.5) { monde.pose(px, bas(sol + 0.01), z, b) } } }
+    public func exposeAteliers() { auPhare(phares[0]); joueur.z += 8; faune.vide(); menaces.vide(); let x = bas(joueur.x), z = bas(joueur.z) - 3; for (i, b) in [B.dalleTresse, B.etabli, B.atre, B.malle, B.dalleBrique].enumerated() { let px = x - 4 + i * 2; if let sol = monde.solSous(Double(px) + 0.5, joueur.y + 6, Double(z) + 0.5) { monde.pose(px, bas(sol + 0.01), z, b) } } }
     /// Ajoute des braises ; au passage d'un rang, la flamme grandit et se remplit.
     private func merite(_ n: Int) {
         let avant = partie.rang; partie.braises = (partie.braises ?? 0) + n

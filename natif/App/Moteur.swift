@@ -214,7 +214,7 @@ final class Moteur {
             e.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(taille.0), height: Double(taille.1), znear: 0, zfar: 0.02)); e.setDepthStencilState(prof)
             var m = j.main(); for k in m.par.indices { for i in m.par[k].indices { m.par[k][i].m = pose * m.par[k][i].m } }
             e.setRenderPipelineState(pPiece); serie(e, charge(m, 12), claires: false)
-            let id = j.partie.actif; if id > 0 && id < NB { var q = pose * j.repereMain * .t(0.02, 0, 0) * .ry(0.55) * .rx(0.1) * .e(0.27, 0.27, 0.27); e.setRenderPipelineState(pBlocMain); e.setCullMode(.back); e.setVertexBuffer(cube, offset: id * 192, index: 0); e.setVertexBytes(&q, length: 64, index: 2); e.drawIndexedPrimitives(type: .triangle, indexCount: 36, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0) }
+            let id = j.partie.actif; if id > 0 && id < NB { var q = pose * j.repereMain * .t(0.02, 0, 0) * .ry(0.55) * .rx(0.1) * .e(0.27, estDalle(id) ? 0.135 : 0.27, 0.27); e.setRenderPipelineState(pBlocMain); e.setCullMode(.back); e.setVertexBuffer(cube, offset: apparence(id) * 192, index: 0); e.setVertexBytes(&q, length: 64, index: 2); e.drawIndexedPrimitives(type: .triangle, indexCount: 36, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0) }
         }
         e.endEncoding()
         // 3. Halo

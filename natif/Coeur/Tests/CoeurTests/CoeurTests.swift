@@ -126,6 +126,24 @@ final class CoeurTests: XCTestCase {
         XCTAssertEqual(recette(O.mante2)?.poste, B.etabli)
         for b in [B.etabli, B.atre, B.malle] { XCTAssertNotNil(recette(b)); XCTAssertFalse(fiche(b).role.isEmpty) }
     }
+    func testDalles() throws {
+        let j = pret(Partie(nom: "", graine: graine("brise"), mode: .voyage, hostile: false)); avance(j, 0.5)
+        let q = j.joueur, x = bas(q.x), z = bas(q.z), sol = bas(q.y + 0.01)
+        // Un couloir dégagé, puis une dalle, puis un bloc plein : on monte par demi-marches sans sauter.
+        for k in 1...4 { for h in 0...3 { j.monde.pose(x, sol + h, z - k, 0) }; j.monde.pose(x, sol - 1, z - k, B.feuilletee) }
+        j.monde.pose(x, sol, z - 2, B.dalleRoche); j.monde.pose(x, sol, z - 3, B.feuilletee)
+        XCTAssertEqual(j.monde.solSous(Double(x) + 0.5, Double(sol) + 2, Double(z) - 1.5), Double(sol) + 0.5)
+        q.x = Double(x) + 0.5; q.z = Double(z) + 0.5; j.lacet = 0; var e = Entrees(); e.marche.avant = 1
+        var surDalle = false; for _ in 0..<60 { avance(j, 0.05, e); if abs(q.y - (Double(sol) + 0.5)) < 0.01 && bas(q.z) == z - 2 { surDalle = true }; if bas(q.z) <= z - 3 { break } }
+        XCTAssertTrue(surDalle, "le joueur doit se tenir à mi-hauteur sur la dalle"); XCTAssertEqual(q.y, Double(sol) + 1, accuracy: 0.01)
+        // Le maillage d'une dalle porte le drapeau de demi-hauteur et l'aspect de sa matière d'origine.
+        let g = Generateur(11), m = Mailleur(); var v: [[UInt8]] = []; for b in -1...1 { for a in -1...1 { v.append(g.parcelle(a, b)) } }
+        var blocs = Monde.assemble(v); let i = 5 + MB + (5 + MB) * W + 100 * W * W; blocs[i] = UInt8(B.dalleBrique)
+        let r = m.maille(blocs, graine: 1); var demi = 0, aspect = Set<UInt8>()
+        for o in stride(from: 0, to: r.opaque.count, by: 8) where r.opaque[o + 3] & 32 != 0 { demi += 1; aspect.insert(r.opaque[o + 4]) }
+        XCTAssertEqual(demi, 4 + 4 * 2); XCTAssertEqual(aspect, [UInt8(B.ondulee)])
+        for b in DALLES.keys { XCTAssertNotNil(recette(b)); XCTAssertFalse(fiche(b).role.isEmpty); XCTAssertTrue(MATIERES[b].posable) }
+    }
     func testNage() {
         struct Lac: Milieu {
             func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { y < 5 || (z < -4 && y < 10) }
