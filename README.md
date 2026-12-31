@@ -13,7 +13,7 @@ Un jeu de blocs original, gratuit et open source, pensé pour Mac. Des îles dé
 
 ## Jouer sur Mac
 
-1. Télécharge l'archive `Apple-Silicon` (puces M1 et suivantes) ou `Intel` dans les Releases, puis décompresse-la.
+1. Récupère l'archive `Apple-Silicon` (puces M1 et suivantes) ou `Intel` dans les Releases quand une version y est publiée, ou fabrique-la avec `npm run mac`. Décompresse-la.
 2. Glisse `Voilebrume.app` dans Applications et ouvre-la.
 3. L'application n'est pas signée par un compte développeur Apple. macOS la bloque donc au premier lancement : va dans Réglages Système, Confidentialité et sécurité, puis clique sur « Ouvrir quand même ».
 
