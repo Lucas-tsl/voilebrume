@@ -185,7 +185,7 @@ public struct Textures: Sendable {
         func coussin(_ fleur: Bool) -> Carreau {
             let c = cellule(3, x, y), d = hypot(c.ex, c.ey)
             if fleur && a > 0.9 { return Carreau(0xe6b4dc, 2, br: 0.1, h: 0.8) }
-            return Carreau(base, c.joint < 0.9 ? -2 : d < 1.7 ? 2 : d < 3.2 ? 1 : a < 0.08 ? -1 : 0, br: 0.05, h: c.joint < 0.9 ? -0.6 : 0.4)
+            return Carreau(base, c.joint < 0.55 ? -1 : d < 1.3 ? 2 : d < 2.6 ? 1 : a < 0.08 ? -1 : a > 0.94 ? 1 : 0, br: 0.05, h: c.joint < 0.55 ? -0.3 : 0.3)
         }
         /// La mousse déborde du dessus en lobes ronds ; par endroits un filament pend, perlé de rosée.
         func couvert(_ fleur: Bool) -> Carreau {
