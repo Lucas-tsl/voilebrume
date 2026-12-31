@@ -92,7 +92,7 @@ private struct Chargement: View {
 /// Matière ou objet, présenté comme une perle.
 struct Perle: View {
     @ObservedObject var s: Session; let id: Int, n: Int; var taille: CGFloat = 46, choisie = false
-    private var symbole: String { switch id { case O.dia1, O.dia2, O.dia3: "tuningfork"; case O.lame1, O.lame2, O.lame3: "laurel.leading"; case O.pique: "moon.stars.fill"; case O.fronde: "smallcircle.filled.circle"; case O.fruit: "leaf.fill"; case O.refuge: "house.fill"; default: "road.lanes" } }
+    private var symbole: String { switch id { case O.dia1, O.dia2, O.dia3: "tuningfork"; case O.lame1, O.lame2, O.lame3: "laurel.leading"; case O.pique, O.pique2: "moon.stars.fill"; case O.maillet1, O.maillet2: "bell.fill"; case O.harpe1, O.harpe2: "music.quarternote.3"; case O.ecu: "shield.lefthalf.filled"; case O.fronde: "smallcircle.filled.circle"; case O.fruit: "leaf.fill"; case O.refuge: "house.fill"; default: "road.lanes" } }
     var body: some View {
         ZStack {
             Circle().fill(nuit.opacity(id == 0 ? 0.4 : 0.85))
@@ -182,9 +182,9 @@ private struct Besace: View {
 private struct Pause: View {
     @ObservedObject var s: Session
     #if os(macOS)
-    private let aide = [("Z Q S D ou W A S D", "se déplacer"), ("Espace", "sauter, planer en restant appuyé, remonter dans l’eau"), ("Maj", "courir"), ("Clic gauche", "frapper, ou creuser en restant appuyé"), ("Clic droit ou R", "poser, parer ou utiliser l’objet"), ("F", "raviver un phare, saluer une créature, dormir"), ("E", "besace et façonnage"), ("1 à 7, molette", "choisir une perle"), ("H", "rentrer au dernier phare"), ("F3", "mesures techniques")]
+    private let aide = [("Z Q S D ou W A S D", "se déplacer"), ("Espace", "sauter, planer en restant appuyé, remonter dans l’eau"), ("Maj", "courir"), ("Clic gauche", "frapper, ou creuser en restant appuyé"), ("Clic droit ou R", "poser, parer ou utiliser l’objet"), ("Harpe", "maintenir le clic gauche pour tendre, relâcher pour tirer"), ("F", "raviver un phare, saluer une créature, dormir"), ("E", "besace et façonnage"), ("1 à 7, molette", "choisir une perle"), ("H", "rentrer au dernier phare"), ("F3", "mesures techniques")]
     #else
-    private let aide = [("Pouce gauche", "se déplacer, pousser à fond pour courir"), ("Pouce droit", "regarder"), ("Toucher bref", "poser ou utiliser l’objet"), ("Toucher maintenu", "frapper ou creuser"), ("Flèche", "sauter, planer en restant appuyé")]
+    private let aide = [("Pouce gauche", "se déplacer, pousser à fond pour courir"), ("Pouce droit", "regarder"), ("Toucher bref", "poser ou utiliser l’objet"), ("Toucher maintenu", "frapper ou creuser ; avec la harpe, tendre puis relâcher"), ("Flèche", "sauter, planer en restant appuyé")]
     #endif
     var body: some View {
         Text("Pause").font(titreP(30))

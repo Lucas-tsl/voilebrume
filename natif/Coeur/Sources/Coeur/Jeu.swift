@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Effet: Sendable { case saut, souffleur, atterrit, plonge, eclat, refus, facon, creature, brume, ui, elan, coup, blesse, pare, alerte, crache, impact, mange, dissipe, phare }
+public enum Effet: Sendable { case saut, souffleur, atterrit, plonge, eclat, refus, facon, creature, brume, ui, elan, coup, blesse, pare, parfait, cloche, rafale, harpe, tend, alerte, crache, impact, mange, dissipe, phare }
 /// Ce que le jeu demande à l'interface et au son, vidé à chaque image.
 public enum Signal: Sendable {
     case son(Effet, Double), matiere(Son, String), annonce(String, String), blessure, voileBlanc, sauve, secousse(Double)
@@ -17,6 +17,14 @@ public final class Jeu {
     public var lacet = 0.0, tangage = 0.06, invite = ""
     public private(set) var t = 0.0, progres = 0.0, cible: Vise?, roulis = 0.0, signaux: [Signal] = [], garde = 0.0
     public let demo: Bool
+    /// Tension de la harpe, de 0 à 1.
+    public private(set) var tension = 0.0
+    /// Présentoir des armes, pour les images de contrôle.
+    public var etal: V3?
+    /// Ondes de choc au sol.
+    public struct Halo: Sendable { public var p: V3, age = 0.0; public let r: Double, couleur: UInt32 }
+    public private(set) var halos: [Halo] = []
+    private var arret = 0.0, abat: Double?, enchaine = 0, dernierCoup = -9.0, sens = 1.0, balaie = false, debutGarde = -9.0
     private var geste = 1.0, dureeGeste = 0.3, creuse = (x: 0, y: -1, z: 0, p: 0.0), delaiPose = 0.0, recharge = 0.0, averti = 0.0, repit = 0.0, invul = 0.0, dernierPas = 0.0, biome = -1, dernierBiome = -99.0, depuisSauve = 0.0, demandePose = false
 
     /// Éclats de matière projetés quand un bloc se défait.
@@ -56,7 +64,9 @@ public final class Jeu {
     }
 
     // MARK: boucle
-    public func avance(_ dt: Double, _ e: Entrees) {
+    public func avance(_ dt0: Double, _ e: Entrees) {
+        // Un impact fort suspend le temps un instant : le coup se sent.
+        var dt = dt0; if arret > 0 { arret -= dt0; dt *= 0.1 }
         t += dt; let q = joueur
         partie.temps += dt; partie.heure = (partie.heure + dt / Jeu.jour).truncatingRemainder(dividingBy: 1)
         if monde.charge(q.x, q.z) { q.avance(dt, e.marche, lacet, monde) }
@@ -87,6 +97,7 @@ public final class Jeu {
     private func avanceGrains(_ dt: Double) {
         for i in grains.indices { grains[i].vie -= dt * 1.1; grains[i].v *= 1 - dt * 1.8; grains[i].v.y -= dt * 3; grains[i].p += grains[i].v * dt }
         grains.removeAll { $0.vie <= 0 }
+        for i in halos.indices { halos[i].age += dt }; halos.removeAll { $0.age > 0.45 }
     }
     private func eclabousse(_ c: V3, _ b: Int, _ n: Int = 20) {
         let k = rvb(MATIERES[b].couleur)
@@ -94,12 +105,15 @@ public final class Jeu {
     }
 
     // MARK: actions
-    private func pare(_ e: Entrees) -> Bool { e.pose && OBJETS[partie.actif]?.genre == .lame }
+    private func pare(_ e: Entrees) -> Bool {
+        guard e.pose, let g = OBJETS[partie.actif]?.genre else { return false }
+        return g == .lame || g == .ecu || ((g == .pique || g == .maillet) && partie.nb(O.ecu) > 0)
+    }
     private func frappeMain(_ d: Double) { geste = 0; dureeGeste = d }
     private func agit(_ dt: Double, _ e: Entrees) {
-        demandePose = pare(e)
+        let p = pare(e); if p && !demandePose { debutGarde = t }; demandePose = p
         let bagarre = combat(dt, e), v = monde.vise(oeil, regard, 6)
-        cible = v; progres = 0
+        cible = v; progres = tension
         if e.creuse, let v, !bagarre {
             let m = MATIERES[v.b]
             if (creuse.x, creuse.y, creuse.z) != (v.x, v.y, v.z) { creuse = (v.x, v.y, v.z, 0) }
@@ -117,7 +131,8 @@ public final class Jeu {
                 }
             }
         } else { creuse = (0, -1, 0, 0) }
-        geste = min(1, geste + dt / dureeGeste); garde += ((demandePose ? 1 : 0) - garde) * min(1, dt * 14)
+        geste = min(1, geste + dt / dureeGeste); if geste >= 1 { balaie = false }
+        garde += ((demandePose ? 1 : 0) - garde) * min(1, dt * 14)
         delaiPose -= dt
         let id = partie.actif
         if !e.pose { delaiPose = 0 }
@@ -132,10 +147,23 @@ public final class Jeu {
         let q = joueur, X = Double(x), Y = Double(y), Z = Double(z)
         return X + 1 > q.x - LARG && X < q.x + LARG && Z + 1 > q.z - LARG && Z < q.z + LARG && Y + 1 > q.y && Y < q.y + HAUT
     }
+    private func onde(_ p: V3, _ r: Double, _ c: UInt32) { halos.append(Halo(p: p, r: r, couleur: c)) }
     private func combat(_ dt: Double, _ e: Entrees) -> Bool {
         recharge -= dt; invul = max(0, invul - dt)
+        if let a = abat, t >= a { abat = nil; retombe() }
+        let o = OBJETS[partie.actif], d = regard
+        if let a = o, a.genre == .harpe { // la note se tend tant qu'on maintient, et part au relâchement
+            if e.creuse { if recharge <= 0 { if tension == 0 { son(.tend) }; tension = min(1, tension + dt / 0.9) }; return true }
+            if tension > 0 {
+                let k = tension, plein = k >= 1; tension = 0; recharge = a.cadence; frappeMain(0.3); son(.harpe, 0.5 + k * 0.5)
+                menaces.lance(oeil + d * 0.6, d * (20 + 18 * k) + V3(0, 0.8, 0), (a.force * (0.35 + 0.65 * k)).rounded(), true, perce: plein, teinte: a.couleur)
+                if plein { signaux.append(.secousse(0.3)) }
+            }
+            return false
+        }
+        tension = 0
         guard e.creuse, !pare(e) else { return false }
-        let o = OBJETS[partie.actif], arme = o.flatMap { [.lame, .pique, .fronde, .diapason].contains($0.genre) ? $0 : nil }, d = regard
+        let arme = o.flatMap { [.lame, .pique, .maillet, .fronde, .diapason].contains($0.genre) ? $0 : nil }
         if let a = arme, a.genre == .fronde {
             if recharge <= 0 {
                 if partie.nb(B.ambre) < 1 { son(.refus); annonce("Il te faut de l’ambre", "La fronde consomme un ambre par tir."); recharge = 1.5; return true }
@@ -143,15 +171,47 @@ public final class Jeu {
             }
             return true
         }
-        if let m = menaces.vise(oeil, d, arme?.portee ?? 2.8) {
-            let v = monde.vise(oeil, d, 6)
-            if v == nil || v!.t >= hypot(m.x - oeil.x, m.z - oeil.z) - 0.8 {
-                if recharge <= 0 { recharge = arme?.cadence ?? 0.5; frappeMain(recharge * 0.8); son(.coup); signaux.append(.secousse(0.25)); menaces.frappe(m, arme?.force ?? 3, d.x, d.z, arme?.genre == .pique ? 9 : 5); eclabousse(V3(m.x, m.y + m.f.haut * 0.6, m.z), B.lilas, 12) }
-                return true
-            }
+        if let a = arme, a.genre == .maillet { // l'élan d'abord, l'impact à mi-geste
+            if recharge <= 0 { recharge = a.cadence; frappeMain(a.cadence * 0.85); son(.elan, 0.7); abat = t + a.cadence * 0.85 * 0.5 }
+            return true
         }
-        if let a = arme, a.genre != .diapason { if recharge <= 0 { recharge = a.cadence; frappeMain(recharge * 0.8); son(.elan) }; return menaces.proches(joueur, 7) }
-        return false
+        let mur = monde.vise(oeil, d, 6)
+        let touche = menaces.vise(oeil, d, arme?.portee ?? 2.8).flatMap { m in mur == nil || mur!.t >= hypot(m.x - oeil.x, m.z - oeil.z) - 0.8 ? m : nil }
+        let brandie = arme.map { $0.genre != .diapason } ?? false
+        guard touche != nil || brandie else { return false }
+        if recharge <= 0 {
+            recharge = arme?.cadence ?? 0.5; frappeMain(recharge * 0.8)
+            var rafale = false
+            if let a = arme, a.genre == .lame {
+                enchaine = t - dernierCoup < 0.95 ? enchaine + 1 : 1; dernierCoup = t; sens = -sens
+                if enchaine >= 3 { enchaine = 0; rafale = true; balaie = true; recharge *= 1.5; frappeMain(recharge * 0.7) }
+            }
+            if rafale, let a = arme { // troisième coup : l'éventail balaie tout ce qui est devant
+                let tous = menaces.devant(oeil, d, a.portee + 0.4); son(.rafale)
+                for m in tous { menaces.frappe(m, (a.force * 1.5).rounded(), d.x, d.z, 8); eclabousse(V3(m.x, m.y + m.f.haut * 0.6, m.z), B.lilas, 12) }
+                onde(V3(joueur.x + d.x * 1.6, joueur.y + 0.15, joueur.z + d.z * 1.6), 2.6, a.couleur)
+                if !tous.isEmpty { arret = 0.07; signaux.append(.secousse(0.6)) }
+            } else if let m = touche {
+                var force = arme?.force ?? 3, recul = 5.0, plonge = false
+                if arme?.genre == .pique { recul = 9; if !joueur.auSol && joueur.vy < -1.5 { plonge = true; force *= 2; recul = 12 } }
+                son(.coup); if plonge { son(.rafale); onde(V3(m.x, m.y + 0.1, m.z), 2.2, arme!.couleur) }
+                signaux.append(.secousse(plonge ? 0.7 : 0.25)); menaces.frappe(m, force, d.x, d.z, recul); eclabousse(V3(m.x, m.y + m.f.haut * 0.6, m.z), B.lilas, plonge ? 24 : 12)
+                arret = plonge ? 0.08 : 0.035
+            } else { son(.elan) }
+        }
+        return touche != nil || menaces.proches(joueur, 7)
+    }
+    /// Le maillet touche le sol : tout ce qui se trouve dans l'onde est frappé et repoussé.
+    private func retombe() {
+        guard let a = OBJETS[partie.actif], a.genre == .maillet else { return }
+        let v = monde.vise(oeil, regard, a.portee), c = oeil + regard * (v.map { min($0.t, a.portee) } ?? a.portee), pris = menaces.autour(c, a.rayon)
+        for m in pris {
+            let dx = m.x - c.x, dz = m.z - c.z, coeur = hypot(dx, dz) < 1.2
+            menaces.frappe(m, coeur ? a.force : (a.force * 0.6).rounded(), coeur ? regard.x : dx, coeur ? regard.z : dz, 10)
+            eclabousse(V3(m.x, m.y + m.f.haut * 0.5, m.z), B.lilas, 10)
+        }
+        onde(V3(c.x, c.y + 0.12, c.z), a.rayon, a.couleur); son(.cloche); signaux.append(.secousse(pris.isEmpty ? 0.5 : 1)); eclabousse(c, v?.b ?? B.sel, 18)
+        if !pris.isEmpty { arret = 0.08 }
     }
     private func utilise(_ id: Int) {
         guard let o = OBJETS[id] else { return }; let q = joueur
@@ -171,7 +231,18 @@ public final class Jeu {
     private func subit(_ force: Double, _ x: Double, _ z: Double, _ auteur: Menace?) {
         if invul > 0 { return }
         let q = joueur, dx = q.x - x, dz = q.z - z, l = max(1e-6, hypot(dx, dz)); invul = 0.5
-        if demandePose && (sin(lacet) * dx + cos(lacet) * dz) / l > 0.35 { son(.pare); auteur?.sonne = 1.1; auteur?.arme = 0; q.vx += dx / l * 2.5; q.vz += dz / l * 2.5; perd((force * 0.2).rounded()); return }
+        if demandePose && (sin(lacet) * dx + cos(lacet) * dz) / l > 0.35 {
+            // Le pavois arrête tout ; une parade au dernier instant étourdit l'assaillant et renvoie les tirs.
+            let ecu = partie.nb(O.ecu) > 0, parfait = t - debutGarde < 0.3
+            son(parfait ? .parfait : .pare); auteur?.sonne = parfait ? 2.4 : 1.1; auteur?.arme = 0
+            let k = ecu ? 1.0 : 2.5; q.vx += dx / l * k; q.vz += dz / l * k
+            if parfait {
+                arret = 0.08; signaux.append(.secousse(0.5)); onde(V3(q.x - dx / l * 0.9, q.y + 0.9, q.z - dz / l * 0.9), 1.6, 0xffe3a1)
+                if auteur == nil { menaces.lance(oeil + regard * 0.6, regard * 26, force * 2, true, teinte: 0xffe3a1) }
+            }
+            if !ecu && !parfait { perd((force * 0.2).rounded()) }
+            return
+        }
         q.vx += dx / l * 7; q.vz += dz / l * 7; if q.auSol { q.vy = 4.5 }
         perd(force)
     }
@@ -248,13 +319,63 @@ public final class Jeu {
         var o = Pieces(); let c = demo ? V3(Double(phares[0].x), 60, Double(phares[0].z)) : oeil
         faune.pieces(t, c, &o); menaces.pieces(t, &o); o.ciel = 1
         for p in phares where p.n < 0 || partie.phares.contains(p.n) { o.met(.tore, .t(Double(p.x) + 0.5, Double(p.y) + 0.5, Double(p.z) + 0.5) * .rx(.pi / 2 + sin(t) * 0.3) * .rz(t) * .e(1.5, 1.5, 0.25), 0xffd9a0, 2.2) }
+        for h in halos { // anneau qui s'élargit puis s'efface
+            let k = h.age / 0.45, r = h.r * (0.15 + 0.85 * (1 - (1 - k) * (1 - k)))
+            o.met(.tore, .t(h.p.x, h.p.y, h.p.z) * .rx(.pi / 2) * .e(r, r, 0.05 + 0.5 * (1 - k)), h.couleur, Float(3.2 * (1 - k)))
+        }
+        if let c = etal {
+            let ids = [O.lame1, O.lame2, O.lame3, O.pique, O.pique2, O.maillet1, O.maillet2, O.harpe1, O.harpe2, O.ecu, O.fronde]
+            for (i, id) in ids.enumerated() {
+                let d = Double(i), haut: Double = OBJETS[id]?.genre == .pique ? 0.25 : 0
+                piecesMain(id, .t(c.x + (d - 5) * 0.64, c.y + sin(t * 1.5 + d) * 0.04 + haut, c.z) * .ry(0.35 + sin(t * 0.6 + d) * 0.25) * .e(1.45, 1.45, 1.45), t, &o, tension: id == O.harpe2 ? 0.8 : 0)
+            }
+        }
         return o
     }
-    /// Position de la main dans le repère de la caméra.
-    public var repereMain: M4 {
-        let s = sin(geste * .pi), pi = OBJETS[partie.actif]?.genre == .pique, cr = progres > 0, v = cr ? sin(t * 34) * 0.012 : 0
-        return .t(0.4 - garde * 0.26 - (pi ? 0 : s * 0.22) + v, -0.38 + garde * 0.12 + sin(joueur.marche * 3) * 0.012 + (pi ? 0.05 : s * 0.09), -0.72 - s * (pi ? 0.65 : 0.22) - (cr ? 0.08 : 0))
-            * .rx(pi ? -1.25 : -0.35 - s * 1.15 - (cr ? 0.45 : 0)) * .ry(pi ? 0.12 : -0.35 + s * 0.5) * .rz((pi ? 0 : 0.12) + garde * 1.15)
+    /// Présente toutes les armes devant le premier phare.
+    public func exposeArmes() { auPhare(phares[0]); menaces.vide(); etal = V3(joueur.x, joueur.y + 1.45, joueur.z - 3.5) }
+    /// Position de la main dans le repère de la caméra, à un instant g du geste (0 début, 1 repos).
+    private func repere(_ g: Double) -> M4 {
+        let s = sin(g * .pi), genre = OBJETS[partie.actif]?.genre, cr = progres > 0, v = cr ? sin(t * 34) * 0.012 * (0.4 + progres) : 0
+        let base = M4.t(0.4 - garde * 0.26 + v, -0.38 + garde * 0.12 + sin(joueur.marche * 3) * 0.012, -0.72 - (cr ? 0.08 : 0))
+        func doux(_ x: Double) -> Double { let k = min(1, max(0, x)); return k * k * (3 - 2 * k) }
+        switch genre {
+        case .pique: return base * .t(0, 0.05, -s * 0.65) * .rx(-1.25) * .ry(0.12) * .rz(garde * 1.15)
+        case .maillet: // lève, abat, puis revient
+            let leve = doux(g / 0.35), choc = doux((g - 0.35) / 0.18), retour = doux((g - 0.62) / 0.38)
+            let h = leve * (1 - choc), f = choc * (1 - retour)
+            return base * .t(-0.05 * f, 0.22 * h - 0.12 * f, -0.3 * f) * .rx(-0.3 + 0.8 * h - 1.35 * f) * .ry(-0.3) * .rz(0.1 + garde * 1.15)
+        case .harpe: return base * .t(-0.1 - tension * 0.06, 0.1, 0.05 + tension * 0.1) * .ry(-0.9 - tension * 0.25) * .rz(-0.12)
+        case .lame where balaie:
+            let tour: Double = sens * (1 - g * 2) * 1.5 * s
+            return base * .t(-s * 0.45, s * 0.1, -s * 0.3) * .rx(-0.5 - s * 0.6) * .ry(-0.35) * .rz(0.12 + tour + garde * 1.15)
+        case .lame:
+            let cote: Double = sens > 0 ? 1 : 1.6
+            return base * .t(-s * 0.22 * cote, s * 0.09, -s * 0.22) * .rx(-0.35 - s * 1.15) * .ry(-0.35 + s * 0.5 * sens) * .rz(0.12 + sens * s * 0.35 + garde * 1.15)
+        default:
+            let creuse: Double = cr ? 0.45 : 0
+            return base * .t(-s * 0.22, s * 0.09, -s * 0.22) * .rx(-0.35 - s * 1.15 - creuse) * .ry(-0.35 + s * 0.5) * .rz(0.12 + garde * 1.15)
+        }
     }
-    public func main() -> Pieces { var o = Pieces(); o.ciel = monde.couvert(oeil.x, oeil.y, oeil.z) ? 0.45 : 1; piecesMain(partie.actif, repereMain, t, &o); return o }
+    public var repereMain: M4 { repere(geste) }
+    public func main() -> Pieces {
+        var o = Pieces(); o.ciel = monde.couvert(oeil.x, oeil.y, oeil.z) ? 0.45 : 1
+        let id = partie.actif, q = OBJETS[id]
+        if q?.genre == .ecu { piecesMain(id, .t(0.3 - garde * 0.3, -0.3 + garde * 0.06 + sin(joueur.marche * 3) * 0.012, -0.6) * .ry(-0.35 + garde * 0.35), t, &o); return o }
+        // Traînée lumineuse derrière l'arme pendant le geste.
+        if let q, geste < 1, geste > 0.08, [.lame, .pique, .maillet].contains(q.genre) {
+            for i in 1...4 {
+                let g = geste - Double(i) * 0.035; if g <= 0 { break }
+                let m = repere(g), e = Float(1.6 - Double(i) * 0.35), k = 1 - Double(i) * 0.12
+                switch q.genre {
+                case .lame: o.met(.plume, m * .e(0.8 * k, 1.05, 1), q.couleur, e)
+                case .pique: o.met(.cone, m * .t(0, 0.62, 0) * .e(0.03 * k, 0.4, 0.018), q.couleur, e)
+                default: o.met(.boule, m * .t(0.06, 0.5, 0) * .e(0.11 * k, 0.1 * k, 0.1 * k), q.couleur, e)
+                }
+            }
+        }
+        piecesMain(id, repere(geste), t, &o, tension: tension)
+        if q != nil, garde > 0.02, partie.nb(O.ecu) > 0 { piecesMain(O.ecu, .t(-0.46 + garde * 0.3, -0.85 + garde * 0.55, -0.62) * .ry(0.4 - garde * 0.3) * .rx(0.08), t, &o) }
+        return o
+    }
 }

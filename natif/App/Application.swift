@@ -44,6 +44,13 @@ import UniformTypeIdentifiers
             j.partie.phares = [0, 1, 2, 3, 4]; let p = j.phares[0]
             try vue(m, j, dossier, "nuit", 0.72, V3(Double(p.x) + 0.5, Double(p.y) - 1.4, Double(p.z) + 22), tangage: 0.18)
             j.partie.ajoute(O.lame2); j.partie.equipe(O.lame2); j.galerie(); try vue(m, j, dossier, "creatures", 0.12, j.oeil, tangage: -0.12)
+            // Les armes : le présentoir, puis trois gestes pris sur le vif.
+            j.exposeArmes(); try vue(m, j, dossier, "armes", 0.3, j.oeil, tangage: 0.03); j.etal = nil
+            func joue(_ n: Int, _ e: Entrees) { for _ in 0..<n { j.avance(1 / 60, e) } }
+            var e = Entrees(); e.creuse = true
+            j.galerie(); j.partie.ajoute(O.maillet2); j.partie.equipe(O.maillet2); joue(35, e); try vue(m, j, dossier, "arme-maillet", 0.3, j.oeil, tangage: -0.22)
+            j.galerie(); j.partie.ajoute(O.harpe2); j.partie.equipe(O.harpe2); joue(50, e); try vue(m, j, dossier, "arme-harpe", 0.3, j.oeil, tangage: -0.05); joue(2, Entrees())
+            j.galerie(); j.partie.ajoute(O.ecu); j.partie.ajoute(O.lame3); j.partie.equipe(O.lame3); e = Entrees(); e.pose = true; joue(20, e); try vue(m, j, dossier, "arme-pavois", 0.3, j.oeil, tangage: -0.08); joue(2, Entrees())
             j.partie.ajoute(O.dia2); j.partie.equipe(O.dia2); var y = 4; while !(j.monde.solide(p.x, y - 1, p.z) && !j.monde.solide(p.x, y, p.z) && !j.monde.solide(p.x, y + 1, p.z)) { y += 1 }
             try vue(m, j, dossier, "grotte", 0.12, V3(Double(p.x) + 0.5, Double(y) + 1.55, Double(p.z) + 0.5), tangage: 0)
             // Cadence : une minute de jeu simulée au plus vite, à la taille d'un MacBook.

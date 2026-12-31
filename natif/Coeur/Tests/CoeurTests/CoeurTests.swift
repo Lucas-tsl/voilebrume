@@ -68,6 +68,30 @@ final class CoeurTests: XCTestCase {
         while j.partie.flamme >= 100 && i < 900 { vers(j, m); avance(j, 1 / 60, e); i += 1 }
         XCTAssertGreaterThan(j.partie.flamme, 95); XCTAssertLessThan(j.partie.flamme, 100)
     }
+    func testArsenal() throws {
+        let j = pret(Partie(nom: "", graine: graine("brise"), mode: .voyage, hostile: false)); avance(j, 1); j.partie.heure = 0.75; let q = j.joueur
+        // Maillet : une seule frappe touche deux menaces voisines.
+        j.partie.ajoute(O.maillet2); j.partie.equipe(O.maillet2)
+        let a = j.menaces.nait(.rongelueur, q.x - 0.7, q.y, q.z + 2.6), b = j.menaces.nait(.rongelueur, q.x + 0.7, q.y, q.z + 2.6)
+        j.lacet = .pi; j.tangage = -0.3; var e = Entrees(); e.creuse = true; avance(j, 0.75, e)
+        XCTAssertLessThan(a.vie, 20); XCTAssertLessThan(b.vie, 20)
+        // Harpe : rien ne part tant qu'on tend, la note relâchée blesse à distance.
+        j.menaces.vide(); j.partie.ajoute(O.harpe2); j.partie.equipe(O.harpe2)
+        let c = j.menaces.nait(.crachesel, q.x, q.y, q.z + 8); avance(j, 0.3); vers(j, c); avance(j, 1, e); XCTAssertEqual(c.vie, 16); XCTAssertEqual(j.tension, 1)
+        vers(j, c); avance(j, 0.6); XCTAssertLessThan(c.vie, 16); XCTAssertEqual(j.tension, 0)
+        // Éventail : le troisième coup d'affilée balaie aussi le voisin.
+        j.menaces.vide(); j.partie.ajoute(O.lame1); j.partie.equipe(O.lame1)
+        let u = j.menaces.nait(.crachesel, q.x - 0.5, q.y, q.z + 2), w = j.menaces.nait(.crachesel, q.x + 0.5, q.y, q.z + 2)
+        for _ in 0..<100 where u.mort == 0 { vers(j, u); avance(j, 1 / 60, e) }
+        XCTAssertGreaterThan(u.mort, 0); XCTAssertLessThan(w.vie, 16)
+        // Pavois : la garde de face annule le coup et sonne l'assaillant.
+        j.menaces.vide(); avance(j, 1); j.partie.ajoute(O.ecu); j.partie.flamme = 100
+        let r = j.menaces.nait(.rongelueur, q.x, q.y, q.z + 3); e = Entrees(); e.pose = true; var sonne = false
+        for _ in 0..<600 { vers(j, r); avance(j, 1 / 60, e); if r.sonne > 1 { sonne = true } }
+        XCTAssertEqual(j.partie.flamme, 100); XCTAssertTrue(sonne)
+        // Chaque arme se façonne avec des matières du jeu.
+        for id in OBJETS.keys where id != O.fruit { XCTAssertTrue(RECETTES.contains { $0.sortie == id }, nomDe(id)) }
+    }
     func testNage() {
         struct Lac: Milieu {
             func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { y < 5 || (z < -4 && y < 10) }

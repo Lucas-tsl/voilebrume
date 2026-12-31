@@ -54,23 +54,31 @@ public let MATIERES: [Matiere] = [
 ]
 
 /// Objets tenus en main. Leurs identifiants commencent à 100 pour ne jamais croiser une matière.
-public enum Genre: Sendable { case diapason, lame, pique, fronde, fruit, plan }
+public enum Genre: Sendable { case diapason, lame, pique, maillet, harpe, ecu, fronde, fruit, plan }
 public struct Objet: Sendable {
     public let nom: String, genre: Genre, couleur: UInt32, aide: String
     public let palier: Int, force: Double, portee: Double, cadence: Double, vitesse: Double
-    init(_ nom: String, _ genre: Genre, _ couleur: UInt32, _ aide: String, palier: Int = 0, force: Double = 3, portee: Double = 3, cadence: Double = 0.5, vitesse: Double = 1) {
-        self.nom = nom; self.genre = genre; self.couleur = couleur; self.aide = aide; self.palier = palier; self.force = force; self.portee = portee; self.cadence = cadence; self.vitesse = vitesse
+    /// Rayon de l'onde de choc, pour les armes lourdes.
+    public let rayon: Double
+    init(_ nom: String, _ genre: Genre, _ couleur: UInt32, _ aide: String, palier: Int = 0, force: Double = 3, portee: Double = 3, cadence: Double = 0.5, vitesse: Double = 1, rayon: Double = 0) {
+        self.nom = nom; self.genre = genre; self.couleur = couleur; self.aide = aide; self.palier = palier; self.force = force; self.portee = portee; self.cadence = cadence; self.vitesse = vitesse; self.rayon = rayon
     }
 }
-public enum O { public static let dia1 = 100, dia2 = 101, dia3 = 102, lame1 = 103, lame2 = 104, lame3 = 105, pique = 106, fronde = 107, fruit = 108, refuge = 109, passerelle = 110 }
+public enum O { public static let dia1 = 100, dia2 = 101, dia3 = 102, lame1 = 103, lame2 = 104, lame3 = 105, pique = 106, fronde = 107, fruit = 108, refuge = 109, passerelle = 110, maillet1 = 111, maillet2 = 112, pique2 = 113, harpe1 = 114, harpe2 = 115, ecu = 116 }
 public let OBJETS: [Int: Objet] = [
     O.dia1: Objet("Diapason de roche", .diapason, 0xa99bb8, "Creuse deux fois plus vite, extrait le cuivre-chant", palier: 1, force: 4, vitesse: 2),
     O.dia2: Objet("Diapason de cuivre", .diapason, 0x5fc2ae, "Creuse trois fois plus vite, extrait l’étoilite", palier: 2, force: 5, vitesse: 3.2),
     O.dia3: Objet("Diapason d’étoilite", .diapason, 0x9d8fff, "Creuse cinq fois plus vite", palier: 3, force: 6, vitesse: 5),
-    O.lame1: Objet("Éventail de roche", .lame, 0xa99bb8, "Lame rapide. Parer : bouton de pose", force: 7, portee: 3.4, cadence: 0.42),
-    O.lame2: Objet("Éventail de cuivre", .lame, 0x5fc2ae, "Lame rapide. Parer : bouton de pose", force: 11, portee: 3.4, cadence: 0.4),
-    O.lame3: Objet("Éventail d’étoilite", .lame, 0x9d8fff, "Lame rapide. Parer : bouton de pose", force: 17, portee: 3.6, cadence: 0.36),
-    O.pique: Objet("Pique-lune", .pique, 0x5fc2ae, "Lente, mais touche de loin et repousse", force: 14, portee: 5.4, cadence: 0.85),
+    O.lame1: Objet("Éventail de roche", .lame, 0xa99bb8, "Lame rapide. Le troisième coup d’affilée balaie tout ce qui est devant. Parer : bouton de pose", force: 7, portee: 3.4, cadence: 0.42),
+    O.lame2: Objet("Éventail de cuivre", .lame, 0x5fc2ae, "Lame rapide. Le troisième coup d’affilée balaie tout ce qui est devant. Parer : bouton de pose", force: 11, portee: 3.4, cadence: 0.4),
+    O.lame3: Objet("Éventail d’étoilite", .lame, 0x9d8fff, "Lame rapide. Le troisième coup d’affilée balaie tout ce qui est devant. Parer : bouton de pose", force: 17, portee: 3.6, cadence: 0.36),
+    O.pique: Objet("Pique-lune", .pique, 0x5fc2ae, "Touche de loin et repousse. Frappe en retombant d’un saut ou d’un vol : coup double", force: 14, portee: 5.4, cadence: 0.85),
+    O.pique2: Objet("Pique-aurore", .pique, 0x9d8fff, "Touche de loin et repousse. Frappe en retombant d’un saut ou d’un vol : coup double", force: 22, portee: 5.7, cadence: 0.8),
+    O.maillet1: Objet("Maillet-cloche", .maillet, 0x5fc2ae, "Arme lourde : s’abat après un élan, et son onde frappe tout autour du point d’impact", force: 20, portee: 3.4, cadence: 1.1, rayon: 3.2),
+    O.maillet2: Objet("Maillet-carillon", .maillet, 0x9d8fff, "Arme lourde : s’abat après un élan, et son onde frappe tout autour du point d’impact", force: 30, portee: 3.4, cadence: 1.05, rayon: 4),
+    O.harpe1: Objet("Harpe de brume", .harpe, 0x8fd8d2, "Maintiens pour tendre la note, relâche pour tirer. À pleine tension, la note traverse", force: 16, portee: 40, cadence: 0.35),
+    O.harpe2: Objet("Harpe d’aurore", .harpe, 0xb9a8ff, "Maintiens pour tendre la note, relâche pour tirer. À pleine tension, la note traverse", force: 28, portee: 40, cadence: 0.3),
+    O.ecu: Objet("Pavois-lanterne", .ecu, 0xe9c46a, "Se porte à l’autre main : le bouton de pose pare tout coup de face. Paré au dernier instant, l’assaillant est étourdi et les tirs repartent"),
     O.fronde: Objet("Fronde à ambre", .fronde, 0xf59a3c, "Tire à distance, consomme un ambre par tir", force: 10, portee: 40, cadence: 0.6),
     O.fruit: Objet("Fruit-voile", .fruit, 0xf08a5c, "Bouton de pose : rend 35 de flamme"),
     O.refuge: Objet("Plan de refuge", .plan, 0xc98e6a, "Bouton de pose : bâtit un abri rond et éclairé"),
@@ -90,9 +98,15 @@ public let RECETTES: [Recette] = [
     Recette(sortie: O.dia2, quantite: 1, cout: [(B.cuivre, 5), (B.tresse, 4)]),
     Recette(sortie: O.lame2, quantite: 1, cout: [(B.cuivre, 7), (B.ruban, 2)]),
     Recette(sortie: O.pique, quantite: 1, cout: [(B.cuivre, 4), (B.tresse, 6)]),
+    Recette(sortie: O.maillet1, quantite: 1, cout: [(B.cuivre, 8), (B.ruban, 4)]),
+    Recette(sortie: O.ecu, quantite: 1, cout: [(B.cuivre, 6), (B.tresse, 6), (B.lanterne, 1)]),
+    Recette(sortie: O.harpe1, quantite: 1, cout: [(B.ruban, 6), (B.tresse, 8), (B.cuivre, 3)]),
     Recette(sortie: O.fronde, quantite: 1, cout: [(B.ruban, 4), (B.voile, 6), (B.ambre, 2)]),
     Recette(sortie: O.dia3, quantite: 1, cout: [(B.etoilite, 4), (B.cuivre, 4)]),
     Recette(sortie: O.lame3, quantite: 1, cout: [(B.etoilite, 6), (B.cuivre, 3)]),
+    Recette(sortie: O.pique2, quantite: 1, cout: [(B.etoilite, 5), (B.tresse, 6)]),
+    Recette(sortie: O.maillet2, quantite: 1, cout: [(B.etoilite, 7), (B.cuivre, 4)]),
+    Recette(sortie: O.harpe2, quantite: 1, cout: [(B.etoilite, 5), (B.ambre, 4), (B.cuivre, 3)]),
     Recette(sortie: B.tresse, quantite: 4, cout: [(B.ruban, 2)]),
     Recette(sortie: B.ondulee, quantite: 3, cout: [(B.sel, 2)]),
     Recette(sortie: B.poli, quantite: 2, cout: [(B.basalte, 2)]),

@@ -56,7 +56,7 @@ public final class Menace {
 }
 
 final class Menaces {
-    struct Tir { var p: V3, v: V3, vie = 4.0; let force: Double, joueur: Bool }
+    struct Tir { var p: V3, v: V3, vie = 4.0; let force: Double, joueur: Bool; var perce = false, teinte: UInt32 = 0xffb04d, deja: [ObjectIdentifier] = [] }
     enum Bruit { case alerte, crache, impact }
     private(set) var liste: [Menace] = [], tirs: [Tir] = []
     private var essai = 0.0
@@ -152,20 +152,21 @@ final class Menaces {
         let o = V3(m.x, m.y + 1, m.z), d = V3(q.x + q.vx * 0.3, q.y + 1.1, q.z + q.vz * 0.3) - o, l = norme(d)
         lance(o, unite(d) * 13 + V3(0, l * 0.12, 0), m.f.force, false); son(.crache, l)
     }
-    func lance(_ o: V3, _ v: V3, _ force: Double, _ joueur: Bool) { tirs.append(Tir(p: o, v: v, force: force, joueur: joueur)) }
+    func lance(_ o: V3, _ v: V3, _ force: Double, _ joueur: Bool, perce: Bool = false, teinte: UInt32 = 0xffb04d) { tirs.append(Tir(p: o, v: v, force: force, joueur: joueur, perce: perce, teinte: teinte)) }
     private func avanceTirs(_ dt: Double, _ q: Joueur) {
-        var reste: [Tir] = []
-        for var s in tirs {
+        // Un tir renvoyé par une parade s'ajoute pendant la boucle : on la fait sur une copie.
+        var reste: [Tir] = []; let avant = tirs; tirs = []
+        for var s in avant {
             s.vie -= dt; var fin = s.vie <= 0
             for _ in 0..<4 where !fin {
                 s.p += s.v * (dt / 4)
                 if monde.solide(bas(s.p.x), bas(s.p.y), bas(s.p.z)) { son(.impact, hypot(s.p.x - q.x, s.p.z - q.z)); fin = true }
-                else if s.joueur { if let c = liste.first(where: { $0.mort == 0 && hypot($0.x - s.p.x, $0.z - s.p.z) < $0.f.larg + 0.35 && s.p.y > $0.y - 0.2 && s.p.y < $0.y + $0.f.haut + 0.3 }) { frappe(c, s.force, s.v.x, s.v.z, 4); fin = true } }
+                else if s.joueur { if let c = liste.first(where: { $0.mort == 0 && !s.deja.contains(ObjectIdentifier($0)) && hypot($0.x - s.p.x, $0.z - s.p.z) < $0.f.larg + 0.35 && s.p.y > $0.y - 0.2 && s.p.y < $0.y + $0.f.haut + 0.3 }) { frappe(c, s.force, s.v.x, s.v.z, 4); if s.perce { s.deja.append(ObjectIdentifier(c)) } else { fin = true } } }
                 else if hypot(q.x - s.p.x, q.z - s.p.z) < 0.5 && s.p.y > q.y && s.p.y < q.y + 1.8 { touche(s.force, s.p.x - s.v.x, s.p.z - s.v.z, nil); fin = true }
             }
             s.v.y -= 5 * dt; if !fin { reste.append(s) }
         }
-        tirs = reste
+        tirs = reste + tirs
     }
     /// Menace touchée par un coup porté depuis o dans la direction d.
     func vise(_ o: V3, _ d: V3, _ portee: Double) -> Menace? {
@@ -182,10 +183,20 @@ final class Menaces {
         if m.f.vitesse > 0 { m.vx = dx / l * recul; m.vz = dz / l * recul; m.vy = 3; m.sonne = 0.3 }
         if m.vie <= 0 { m.mort = 0.001; vaincu(m) }
     }
+    /// Menaces prises dans une onde de choc.
+    func autour(_ p: V3, _ r: Double) -> [Menace] { liste.filter { $0.mort == 0 && hypot($0.x - p.x, $0.z - p.z) < r + $0.f.larg && abs($0.y - p.y) < 3 } }
+    /// Menaces devant le joueur, pour les coups qui balaient.
+    func devant(_ o: V3, _ d: V3, _ portee: Double) -> [Menace] {
+        let h = max(1e-6, hypot(d.x, d.z))
+        return liste.filter { m in
+            let vx = m.x - o.x, vz = m.z - o.z, l = max(1e-6, hypot(vx, vz))
+            return m.mort == 0 && l - m.f.larg < portee && (vx * d.x + vz * d.z) / (l * h) > 0.35 && m.y < o.y + 1 && m.y + m.f.haut > o.y - 3
+        }
+    }
     func proches(_ q: Joueur, _ r: Double) -> Bool { liste.contains { $0.mort == 0 && hypot($0.x - q.x, $0.z - q.z) < r && abs($0.y - q.y) < 8 } }
     func vide() { liste = []; tirs = [] }
     func pieces(_ t: Double, _ o: inout Pieces) {
         for m in liste { o.ciel = monde.couvert(m.x, m.y + 1, m.z) ? 0.3 : 1; m.pieces(t, &o) }
-        for s in tirs { o.met(.octa, .t(s.p.x, s.p.y, s.p.z) * .rx(t * 9) * .ry(t * 7) * .e(0.15, 0.15, 0.15), s.joueur ? 0xffb04d : 0xffd9cf, 2) }
+        for s in tirs { o.met(.octa, .t(s.p.x, s.p.y, s.p.z) * .rx(t * 9) * .ry(t * 7) * .e(0.15, 0.15, 0.15), s.joueur ? s.teinte : 0xffd9cf, s.perce ? 3.5 : 2) }
     }
 }

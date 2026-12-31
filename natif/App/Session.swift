@@ -1,8 +1,9 @@
 import Coeur
 import GameController
+import CoreHaptics
 import SwiftUI
 
-struct Reglages: Codable, Equatable { var portee = 8, volume = 0.8, musique = 0.6, sensibilite = 1.0, halo = true, ombres = true, nettete = 1.0, mesures = false }
+struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0.6, sensibilite = 1.0, halo = true, ombres = true, nettete = 1.0, mesures = false }
 
 /// État de l'application : relie le jeu, le rendu, le son et l'interface.
 @MainActor final class Session: ObservableObject {
@@ -69,9 +70,9 @@ struct Reglages: Codable, Equatable { var portee = 8, volume = 0.8, musique = 0.
             case let .son(q, f): son.un(q, f)
             case let .matiere(m, q): son.matiere(m, q)
             case let .annonce(a, b): dit(a, b)
-            case .blessure: blessure = 1; vibre()
+            case .blessure: blessure = 1; vibre(1)
             case .voileBlanc: voile = 1
-            case let .secousse(f): secousse = min(1, secousse + f)
+            case let .secousse(f): secousse = min(1, secousse + f); if f >= 0.25 { vibre(f) }
             case .sauve: sauve()
             }
         }
@@ -110,10 +111,17 @@ struct Reglages: Codable, Equatable { var portee = 8, volume = 0.8, musique = 0.
         e.marche.avant += Double(g.leftThumbstick.yAxis.value); e.marche.cote += Double(g.leftThumbstick.xAxis.value); if g.buttonA.isPressed { e.marche.saut = true }; if g.leftThumbstickButton?.isPressed == true || g.buttonB.isPressed { e.marche.course = true }
         if g.rightTrigger.isPressed { e.creuse = true }; if g.leftTrigger.isPressed { e.pose = true }; return e
     }
-    private func vibre() {
+    /// Retour dans les mains : vibration de la manette, et de l'iPhone lui-même.
+    private var haptique: CHHapticEngine?, manetteHaptique: GCController?
+    private func vibre(_ f: Double) {
         #if os(iOS)
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        if GCController.current == nil { UIImpactFeedbackGenerator(style: f > 0.6 ? .heavy : .light).impactOccurred(); return }
         #endif
+        guard let c = GCController.current, let h = c.haptics else { return }
+        if manetteHaptique !== c { manetteHaptique = c; haptique = h.createEngine(withLocality: .default) }
+        guard let m = haptique, (try? m.start()) != nil else { return }
+        let e = CHHapticEvent(eventType: .hapticTransient, parameters: [CHHapticEventParameter(parameterID: .hapticIntensity, value: Float(min(1, f))), CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.4)], relativeTime: 0)
+        if let p = try? CHHapticPattern(events: [e], parameters: []) { try? m.makePlayer(with: p).start(atTime: CHHapticTimeImmediate) }
     }
 
     // MARK: icônes des matières, tirées des mêmes textures que le monde
