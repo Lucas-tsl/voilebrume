@@ -216,8 +216,8 @@ fragment float4 cielF(VE i [[stage_in]], constant Cadre &c [[buffer(1)]]) {
     float l = dot(d, c.lune.xyz), an = smoothstep(.9935, .9940, l) * (1. - smoothstep(.9952, .9957, l));
     col += float3(.6, .85, .95) * (smoothstep(.9975, .9979, l) * 1.3 + an * .5 + pow(max(l, 0.), 60.) * .07) * nuit * (1. - nu * .6);
     float3 g = floor(d * 190.); float e = h1(g); float2 loin = abs(fract(d.xy * 190.) - .5);
-    col += step(.9965, e) * nuit * smoothstep(.02, .3, d.y) * (.5 + .5 * sin(t * 2. + e * 9000.)) * (1. - nu) * smoothstep(.5, .1, max(loin.x, loin.y)) * float3(1.1, 1.2, 1.4);
-    float a = n3(float3(q * .8, t * .05)), b = smoothstep(.16, 0., abs(a - .5)) * smoothstep(.08, .35, d.y) * (1. - smoothstep(.6, .95, d.y));
+    col += step(.9965, e) * nuit * smoothstep(.02, .3, d.y) * (.5 + .5 * sin(t * 2. + e * 9000.)) * (1. - nu) * (1. - smoothstep(.1, .5, max(loin.x, loin.y))) * float3(1.1, 1.2, 1.4);
+    float a = n3(float3(q * .8, t * .05)), b = (1. - smoothstep(0., .16, abs(a - .5))) * smoothstep(.08, .35, d.y) * (1. - smoothstep(.6, .95, d.y));
     col += mix(float3(.04, 1., .5), float3(.65, .12, 1.), n3(float3(q, 3.))) * b * c.reglages.y * (.05 + .55 * nuit);
     return float4(col, 1.);
 }
