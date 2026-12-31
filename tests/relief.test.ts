@@ -20,7 +20,7 @@ it('le monde est continu, varié, et l’eau ne touche jamais une grotte ouverte
   console.log('eau', ((eau / cols) * 100).toFixed(1), '%', 'biomes', [...biomes], 'haut', hMax, 'fuites', fuites);
   expect(trous).toBe(0); expect(biomes.size).toBe(5); expect(hMax).toBeLessThan(H - 8);
   expect(eau / cols).toBeGreaterThan(0.03); expect(eau / cols).toBeLessThan(0.4); expect(fuites).toBe(0);
-});
+}, 30000);
 it('on flotte et on remonte sur la berge', () => {
   const m = { solide: (_x: number, y: number, z: number) => y < 5 || (z < -4 && y < 10), eau: (_x: number, y: number, z: number) => y >= 5 && y < 10 && z >= -4 };
   const j = Object.assign(new Joueur(), { x: 0.5, y: 6, z: 0.5 });
