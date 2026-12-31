@@ -84,7 +84,7 @@ import UniformTypeIdentifiers
         // Se dégage des feuillages.
         if nom.hasPrefix("paysage") { var n = 0; while n < 14 && (0...8).contains(where: { k in (-1...1).contains { j.monde.bloc(Int((j.joueur.x + Double($0)).rounded(.down)), Int((j.oeil.y).rounded(.down)), Int((j.joueur.z - Double(k)).rounded(.down))) != 0 } }) { j.joueur.y += 1; n += 1 } }
         j.lacet = 0; let w = 1440, h = 900, t = cible(m, w, h)
-        for _ in 0..<2 { m.dessine(j, Vue(oeil: j.oeil, lacet: 0, tangage: tangage, roulis: 0, champ: 72, main: true), sortie: t, attends: true) }
+        for _ in 0..<2 { m.dessine(j, Vue(oeil: j.oeil, lacet: 0, tangage: tangage, roulis: 0, champ: 72, main: nom != "armes"), sortie: t, attends: true) }
         let tampon = m.device.makeBuffer(length: w * h * 4, options: .storageModeShared)!, q = m.device.makeCommandQueue()!, cb = q.makeCommandBuffer()!, bl = cb.makeBlitCommandEncoder()!
         bl.copy(from: t, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(), sourceSize: MTLSize(width: w, height: h, depth: 1), to: tampon, destinationOffset: 0, destinationBytesPerRow: w * 4, destinationBytesPerImage: w * h * 4); bl.endEncoding(); cb.commit(); cb.waitUntilCompleted()
         let i = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), provider: CGDataProvider(data: Data(bytes: tampon.contents(), count: w * h * 4) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
