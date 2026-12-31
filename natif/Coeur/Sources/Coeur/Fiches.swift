@@ -28,6 +28,9 @@ private let FICHES: [Int: (String, String)] = [
     B.nid: ("Ton lit. Agis dessus pour en faire ton point de retour, et pour dormir la nuit.", "Se façonne avec de la mousse et de la feuille-voile."),
     B.rousse: ("Feuillage d’automne, pour les toits et les haies.", "Les houppiers roux de la lande."),
     B.neige: ("Neige tassée, froide et claire.", "Au sommet des crêtes."),
+    B.etabli: ("L’atelier où l’on accorde outils, armes et plans. Reste à quatre blocs de lui pour façonner ce qui demande du cuivre-chant ou de l’étoilite.", "Se façonne à mains nues, avec du bois-ruban et de la roche feuilletée."),
+    B.atre: ("Un foyer qui éclaire et qui cuit. Près de lui, le sable devient verre, l’argile devient brique et le basalte se polit.", "Se façonne à mains nues, avec de la roche feuilletée et un ambre."),
+    B.malle: ("Garde ce que ta besace n’a pas besoin de porter. Agis dessus pour l’ouvrir ; si tu la défais, elle te rend tout.", "Se façonne à mains nues, avec du ruban tressé et de la feuille-voile."),
 ]
 public func fiche(_ id: Int) -> Fiche {
     if let o = OBJETS[id] {

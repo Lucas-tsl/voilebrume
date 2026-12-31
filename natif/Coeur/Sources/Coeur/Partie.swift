@@ -8,6 +8,15 @@ public struct Partie: Codable, Identifiable {
     public var creee = Date(), jouee = Date(), temps = 0.0, heure = 0.07, joueur: Pose?
     public var sac: [Int: Int] = [:], ceinture: [Int], choix = 0, eclats = 0, phares: [Int] = [], modifs: Modifs = [:]
     public var flamme = 100.0, nid: [Double]?, vaincus = 0
+    /// Braises gagnées en chemin, et contenu des malles par position. Absents des anciennes sauvegardes.
+    public var braises: Int?, malles: [String: [Int: Int]]?
+    /// Chaque rang demande vingt braises de plus que le précédent.
+    public var rang: Int { var r = 0; let b = braises ?? 0; while Partie.seuil(r + 1) <= b { r += 1 }; return r }
+    public static func seuil(_ rang: Int) -> Int { 10 * rang * (rang + 1) }
+    /// Braises qui manquent avant le rang suivant.
+    public var resteAvantRang: Int { Partie.seuil(rang + 1) - (braises ?? 0) }
+    /// La flamme grandit de six points par rang.
+    public var flammeMax: Double { 100 + Double(rang) * 6 }
     public init(nom: String, graine: Int, mode: Mode, hostile: Bool) {
         self.nom = nom; self.graine = graine; self.mode = mode; self.hostile = hostile
         ceinture = mode == .atelier ? [102, 1, 15, 16, 22, 11, 17] : Array(repeating: 0, count: 7)

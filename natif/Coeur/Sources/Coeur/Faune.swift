@@ -146,6 +146,7 @@ public final class Faune {
         liste = [Creature(.dodeline, x + 1.4, y, z - 2.6), Creature(.lampillon, x - 1.4, y + 1.7, z - 2.8), Creature(.voilier, x, y + 12, z - 22)]
         liste[0].orient = 2.4; liste[2].orient = 0.6
     }
+    func vide() { liste.removeAll() }
     /// Range les animaux de ferme devant le joueur, pour contrôler leur dessin.
     func ferme(_ x: Double, _ y: Double, _ z: Double) {
         liste = [Creature(.vache, x - 2.9, y, z - 4.4), Creature(.mouton, x - 1.3, y, z - 3.4), Creature(.cochon, x + 0.1, y, z - 3.0), Creature(.poule, x + 1.0, y, z - 2.3), Creature(.chien, x + 2.1, y, z - 3.3)]

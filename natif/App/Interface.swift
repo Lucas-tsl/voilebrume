@@ -129,7 +129,7 @@ private struct Tableau: View {
                 if !t.actif.isEmpty { Text(t.actif).font(texteP(13, gras: true)).padding(.horizontal, 11).padding(.vertical, 3).background(nuit.opacity(0.5), in: Capsule()).allowsHitTesting(false) }
                 HStack(spacing: 7) { ForEach(Array(t.ceinture.enumerated()), id: \.offset) { i, b in Perle(s: s, id: b, n: t.nombres[i], choisie: i == t.choix).scaleEffect(i == t.choix ? 1.14 : 1).onTapGesture { s.choisis(i) } } }.padding(.bottom, 14)
             }.padding(.top, 10)
-            VStack { Spacer(); HStack { VStack(alignment: .leading, spacing: 6) { if !t.libre { jauge("flame.fill", t.flamme, t.flamme <= 30 ? .red : abricot) }; jauge("sparkle", t.eclats, menthe) }; Spacer() } }.padding(20).allowsHitTesting(false)
+            VStack { Spacer(); HStack { VStack(alignment: .leading, spacing: 6) { if !t.libre { HStack(spacing: 8) { jauge("flame.fill", t.flamme, t.flamme <= 30 ? .red : abricot); if t.rang > 0 { Text("rang \(t.rang)").font(texteP(13, gras: true)).foregroundStyle(abricot).shadow(color: .black.opacity(0.5), radius: 2) } } }; jauge("sparkle", t.eclats, menthe) }; Spacer() } }.padding(20).allowsHitTesting(false)
             if !t.mesures.isEmpty { VStack { HStack { Text(t.mesures).font(.system(size: 12, design: .monospaced)).padding(8).background(.black.opacity(0.4)); Spacer() }; Spacer() }.padding(12).allowsHitTesting(false) }
             if s.reglages.carte { VStack { HStack { Spacer(); MiniCarte(s: s) }; Spacer() }.padding(16).padding(.top, haut).allowsHitTesting(false) }
             #if os(macOS)
@@ -212,7 +212,7 @@ private struct Besace: View {
     @State private var vu: Int?
     var body: some View {
         let p = s.jeu.partie, c = p.contenu, id = vu ?? (p.actif != 0 ? p.actif : c.first)
-        HStack { Text("Besace").font(titreP(28)); Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }
+        HStack { Text(s.jeu.malleOuverte == nil ? "Besace" : "Besace et malle").font(titreP(28)); if !p.libre { Text("Flamme de rang \(p.rang) · encore \(p.resteAvantRang) braises avant le suivant").font(texteP(13)).opacity(0.8) }; Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 24) { contenu(p, c).frame(width: 290); fiche(p, id).frame(width: 290); atelier(p).frame(width: 400) }
             VStack(alignment: .leading, spacing: 20) { contenu(p, c); fiche(p, id); atelier(p) }
@@ -223,18 +223,30 @@ private struct Besace: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(titre).font(texteP(13, gras: true)).foregroundStyle(abricot)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 50))], spacing: 8) { ForEach(ids, id: \.self) { b in
-                Button { vu = b; s.equipe(b) } label: { Perle(s: s, id: b, n: p.nb(b), choisie: p.ceinture.contains(b)) }.buttonStyle(.plain).modifier(survol(b))
+                Button { vu = b; if s.jeu.malleOuverte != nil { s.range(b) } else { s.equipe(b) } } label: { Perle(s: s, id: b, n: p.nb(b), choisie: p.ceinture.contains(b)) }.buttonStyle(.plain).modifier(survol(b))
             } }
         }
     }
     private func contenu(_ p: Partie, _ c: [Int]) -> some View {
         let armes = c.filter { OBJETS[$0].map { ![.fruit, .plan].contains($0.genre) } ?? false }, objets = c.filter { OBJETS[$0].map { [.fruit, .plan].contains($0.genre) } ?? false }, matieres = c.filter { OBJETS[$0] == nil }
         return VStack(alignment: .leading, spacing: 12) {
-            Text(c.isEmpty ? "Ta besace est vide. Creuse quelques blocs pour la remplir." : "Passe sur un élément pour lire sa fiche. Clique pour le placer dans la perle \(p.choix + 1) de ta ceinture.").font(texteP(14)).fixedSize(horizontal: false, vertical: true)
+            if s.jeu.malleOuverte != nil { malle(p) }
+            Text(s.jeu.malleOuverte != nil ? "Clique un élément de ta besace pour le ranger dans la malle." : c.isEmpty ? "Ta besace est vide. Creuse quelques blocs pour la remplir." : "Passe sur un élément pour lire sa fiche. Clique pour le placer dans la perle \(p.choix + 1) de ta ceinture.").font(texteP(14)).fixedSize(horizontal: false, vertical: true)
             if !armes.isEmpty { rayon("Outils et armes", armes, p) }
             if !objets.isEmpty { rayon("Vivres et plans", objets, p) }
             if !matieres.isEmpty { rayon("Matières", matieres, p) }
         }
+    }
+    /// Ce que garde la malle ouverte : un clic reprend l'élément dans la besace.
+    private func malle(_ p: Partie) -> some View {
+        let c = s.jeu.contenuMalle
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Malle de brume").font(texteP(13, gras: true)).foregroundStyle(menthe)
+            if c.isEmpty { Text("Elle est vide.").font(texteP(14)).opacity(0.8) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 50))], spacing: 8) { ForEach(c.map { $0.id }, id: \.self) { b in
+                Button { vu = b; s.reprend(b) } label: { Perle(s: s, id: b, n: c.first { $0.id == b }?.n ?? 0) }.buttonStyle(.plain).modifier(survol(b)).accessibilityHint("Reprendre dans la besace")
+            } }
+        }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(menthe.opacity(0.1), in: Galet(r: 14))
     }
     @ViewBuilder private func fiche(_ p: Partie, _ id: Int?) -> some View {
         if let id, id != 0 {
@@ -269,8 +281,8 @@ private struct Besace: View {
     private func atelier(_ p: Partie) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Façonner").font(titreP(22))
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) { ForEach(RECETTES) { r in let ok = !p.libre && p.possible(r)
-                Button { vu = r.sortie; s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(r.cout.map { "\(min(p.nb($0.0), 99))/\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: " · ")).font(texteP(12)).opacity(0.85) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).modifier(survol(r.sortie)).accessibilityHint(ok ? "" : "Il manque des matières") } }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) { ForEach(RECETTES) { r in let pres = s.jeu.faisable(r), ok = !p.libre && p.possible(r) && pres
+                Button { vu = r.sortie; s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(r.cout.map { "\(min(p.nb($0.0), 99))/\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: " · ") + (r.poste == 0 ? "" : pres ? " · " + nomDe(r.poste).lowercased() + " à portée" : " · à faire près d’un atelier : " + nomDe(r.poste).lowercased())).font(texteP(12)).opacity(0.85) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).modifier(survol(r.sortie)).accessibilityHint(ok ? "" : pres ? "Il manque des matières" : "Il faut se tenir près de l’atelier") } }
         }
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 public enum Effet: Sendable { case saut, souffleur, atterrit, plonge, eclat, refus, facon, creature, brume, ui, elan, coup, blesse, pare, parfait, cloche, rafale, harpe, tend, ramasse, crepuscule, aube, alerte, crache, impact, mange, dissipe, phare, bele, meugle, caquette, grogne, aboie }
 /// Ce que le jeu demande à l'interface et au son, vidé à chaque image.
 public enum Signal: Sendable {
-    case son(Effet, Double), matiere(Son, String), annonce(String, String), blessure, voileBlanc, sauve, secousse(Double)
+    case son(Effet, Double), matiere(Son, String), annonce(String, String), blessure, voileBlanc, sauve, secousse(Double), malle
 }
 /// Commandes d'une image, quelle que soit leur source : clavier, manette ou écran tactile.
 public struct Entrees: Sendable { public var marche = Commandes(), creuse = false, pose = false; public init() {} }
@@ -15,6 +15,10 @@ public final class Jeu {
     public let monde: Monde, joueur = Joueur(), phares: [Phare], faune: Faune
     let menaces: Menaces
     public var lacet = 0.0, tangage = 0.06, invite = ""
+    /// Ateliers à portée de main, et malle en cours de rangement.
+    public private(set) var postes: Set<Int> = []
+    public var malleOuverte: String?
+    private var prochainPostes = 0.0
     public private(set) var t = 0.0, progres = 0.0, cible: Vise?, roulis = 0.0, signaux: [Signal] = [], garde = 0.0
     public let demo: Bool
     /// Tension de la harpe, de 0 à 1.
@@ -38,6 +42,12 @@ public final class Jeu {
         menaces.vaincu = { [unowned self] m in
             partie.vaincus += 1; son(.dissipe); eclabousse(V3(m.x, m.y + 0.6, m.z), m.sorte == .crachesel ? B.sel : B.lilas, 34)
             if alea() < m.f.butin.1 { partie.ajoute(m.f.butin.0); son(.eclat) }
+            // Butin assuré, propre à chaque menace, et braises pour la flamme.
+            switch m.sorte {
+            case .rongelueur: partie.ajoute(B.ambre); merite(6)
+            case .crachesel: partie.ajoute(B.sel, 2); merite(8)
+            case .echassier: if alea() < 0.35 { partie.ajoute(B.etoilite) } else { partie.ajoute(B.cuivre) }; merite(14)
+            }
         }
         menaces.son = { [unowned self] q, d in son(q == .alerte ? .alerte : q == .crache ? .crache : .impact, max(0, 1 - d / 22)) }
     }
@@ -80,8 +90,9 @@ public final class Jeu {
         if q.auSol && q.marche - dernierPas > 2.1 { dernierPas = q.marche; let b = monde.bloc(bas(q.x), bas(q.y - 0.5), bas(q.z)); if b != 0 { signaux.append(.matiere(MATIERES[b].son, "pas")) } }
         if q.y < -4 { rentre("La brume te rejette", "La chute a entamé ta flamme."); if !partie.libre { partie.flamme = max(10, partie.flamme - 20); repit = 4 } }
         menaces.actualise(t, dt, q, nuit: clarte < 0.3, actif: partie.hostile)
-        repit -= dt; if partie.flamme < 100 && repit <= 0 { partie.flamme = min(100, partie.flamme + dt * 3) }
+        repit -= dt; if partie.flamme < partie.flammeMax && repit <= 0 { partie.flamme = min(partie.flammeMax, partie.flamme + dt * 3) }
         faune.actualise(t, dt, V3(q.x, q.y, q.z))
+        if t >= prochainPostes { prochainPostes = t + 0.4; repereAteliers() }
         // Le chien de brume flaire les menaces bien avant qu'on les voie.
         for c in faune.liste where c.espece == .chien && c.suit > 0 && t > c.veille {
             guard let m = menaces.liste.filter({ $0.mort == 0 }).min(by: { hypot($0.x - c.x, $0.z - c.z) < hypot($1.x - c.x, $1.z - c.z) }) else { continue }
@@ -144,6 +155,9 @@ public final class Jeu {
                     monde.creuse(v.x, v.y, v.z); signaux.append(.matiere(m.son, "casse")); eclabousse(V3(Double(v.x), Double(v.y), Double(v.z)) + 0.5, v.b)
                     partie.ajoute(v.b); son(.ramasse); if v.b == B.voile && alea() < 0.22 { partie.ajoute(O.fruit); son(.mange) }
                     if v.b == B.eclat { son(.eclat) }
+                    if v.b == B.cuivre || v.b == B.etoilite { merite(2) }
+                    // Une malle défaite rend tout ce qu'elle gardait.
+                    if v.b == B.malle, let c = partie.malles?.removeValue(forKey: "\(v.x),\(v.y),\(v.z)") { for (b, n) in c { partie.ajoute(b, n) } }
                     creuse = (0, -1, 0, 0)
                 }
             }
@@ -232,7 +246,7 @@ public final class Jeu {
     }
     private func utilise(_ id: Int) {
         guard let o = OBJETS[id] else { return }; let q = joueur
-        if o.genre == .fruit { if partie.flamme >= 100 { return }; partie.flamme = min(100, partie.flamme + 35); partie.retire(id); son(.mange) }
+        if o.genre == .fruit { if partie.flamme >= partie.flammeMax { return }; partie.flamme = min(partie.flammeMax, partie.flamme + 35); partie.retire(id); son(.mange) }
         guard o.genre == .plan else { return }
         let d = regard, ax = abs(d.x) > abs(d.z), dx = ax ? (d.x > 0 ? 1 : -1) : 0, dz = ax ? 0 : (d.z > 0 ? 1 : -1), x = bas(q.x), y = bas(q.y + 0.01), z = bas(q.z)
         var plan = passerelle(x + dx, y - 1, z + dz, dx, dz)
@@ -267,7 +281,7 @@ public final class Jeu {
         if partie.libre { return }
         partie.flamme -= n; repit = 6; son(.blesse); signaux.append(.blessure); signaux.append(.secousse(1))
         if partie.flamme <= 0 {
-            let perdu = partie.eclats / 2; partie.eclats -= perdu; partie.flamme = 100
+            let perdu = partie.eclats / 2; partie.eclats -= perdu; partie.flamme = partie.flammeMax
             rentre("Ta flamme s’est éteinte", perdu > 0 ? "Tu te réveilles à l’abri, avec \(perdu) éclat\(perdu > 1 ? "s" : "") en moins." : "Tu te réveilles à l’abri, besace intacte.")
         }
     }
@@ -281,10 +295,12 @@ public final class Jeu {
     private func trouveInvite() -> String {
         if monde.vise(oeil, regard, 5)?.b == B.nid { return clarte < 0.35 ? "Dormir jusqu’à l’aube" : "Choisir ce nid comme refuge" }
         if let c = faune.proche(oeil, regard) { return c.geste }
+        if monde.vise(oeil, regard, 5)?.b == B.malle { return "Ouvrir la malle de brume" }
         if let p = phareProche, p.n >= 0, !partie.phares.contains(p.n) { return "Raviver le phare (\(partie.eclats) éclat\(partie.eclats > 1 ? "s" : "") sur \(p.cout))" }
         return ""
     }
     public func interagit() {
+        if faune.proche(oeil, regard) == nil, let v = monde.vise(oeil, regard, 5), v.b == B.malle { malleOuverte = "\(v.x),\(v.y),\(v.z)"; son(.ui); signaux.append(.malle); return }
         if let c = faune.proche(oeil, regard) {
             c.suit = 25
             switch c.espece {
@@ -293,17 +309,17 @@ public final class Jeu {
                 if !c.don { c.don = true; if c.espece == .dodeline { partie.ajoute(B.eclat); son(.eclat); annonce("La dodeline t’offre un éclat", "Elle va te suivre un moment.") } else { partie.ajoute(B.ambre, 2); annonce("Le lampillon t’a adopté", "Il te laisse deux ambres.") } }
             case .mouton: // sa laine file la brume : on la peigne de temps en temps
                 son(.bele)
-                if t >= c.pret { c.pret = t + 300; partie.ajoute(B.rideau); son(.ramasse); annonce("Tu peignes le mouton des brumes", "Sa laine a filé la brume : un rideau de brume.") }
+                if t >= c.pret { c.pret = t + 300; merite(3); partie.ajoute(B.rideau); son(.ramasse); annonce("Tu peignes le mouton des brumes", "Sa laine a filé la brume : un rideau de brume.") }
             case .vache:
                 son(.meugle)
-                if t >= c.pret && partie.flamme < 100 { c.pret = t + 240; partie.flamme = min(100, partie.flamme + 50); son(.mange); annonce("La vache des landes te laisse boire", "Son lait tiède ravive ta flamme.") }
+                if t >= c.pret && partie.flamme < partie.flammeMax { c.pret = t + 240; merite(3); partie.flamme = min(partie.flammeMax, partie.flamme + 50); son(.mange); annonce("La vache des landes te laisse boire", "Son lait tiède ravive ta flamme.") }
             case .poule:
                 son(.caquette)
-                if !c.don { c.don = true; c.pret = t + 300; partie.ajoute(B.nid); son(.ramasse); annonce("La poule rousse te cède son nid", "Un nid de mousse, pour dormir à l’abri.") }
+                if !c.don { c.don = true; c.pret = t + 300; merite(3); partie.ajoute(B.nid); son(.ramasse); annonce("La poule rousse te cède son nid", "Un nid de mousse, pour dormir à l’abri.") }
                 else if t >= c.pret { c.pret = t + 300; partie.ajoute(O.fruit); son(.ramasse); annonce("La poule rousse a déniché un fruit") }
             case .cochon:
                 son(.grogne)
-                if t >= c.pret { c.pret = t + 300; partie.ajoute(O.fruit, 2); if !c.don { c.don = true; partie.ajoute(B.cuivre) }; son(.ramasse); annonce("Le cochon fouisseur déterre sa trouvaille", "Deux fruits, et parfois un éclat de cuivre-chant.") }
+                if t >= c.pret { c.pret = t + 300; merite(3); partie.ajoute(O.fruit, 2); if !c.don { c.don = true; partie.ajoute(B.cuivre) }; son(.ramasse); annonce("Le cochon fouisseur déterre sa trouvaille", "Deux fruits, et parfois un éclat de cuivre-chant.") }
             case .chien:
                 son(.aboie); c.suit = 300
                 if !c.don { c.don = true; annonce("Le chien de brume t’accompagne", "Sa truffe luit et il gronde quand une menace approche.") }
@@ -313,14 +329,14 @@ public final class Jeu {
         if let v = monde.vise(oeil, regard, 5), v.b == B.nid {
             if menaces.proches(joueur, 14) { son(.refus); annonce("Impossible de dormir ici", "Une menace rôde tout près."); return }
             partie.nid = [Double(v.x) + 0.5, Double(v.y) + 1, Double(v.z) + 0.5]
-            if clarte < 0.35 { partie.heure = 0.04; partie.flamme = 100; menaces.vide(); signaux.append(.voileBlanc); annonce("Une nouvelle aube", "Tu reviendras à ce nid si ta flamme s’éteint.") }
+            if clarte < 0.35 { partie.heure = 0.04; partie.flamme = partie.flammeMax; menaces.vide(); signaux.append(.voileBlanc); annonce("Une nouvelle aube", "Tu reviendras à ce nid si ta flamme s’éteint.") }
             else { annonce("Nid choisi", "Tu reviendras ici si ta flamme s’éteint. La nuit, tu pourras y dormir.") }
             signaux.append(.sauve); return
         }
         guard let p = phareProche, p.n >= 0, !partie.phares.contains(p.n) else { return }
         let manque = p.cout - partie.eclats
         if manque > 0 { son(.refus); annonce("Il manque \(manque) éclat\(manque > 1 ? "s" : "") de lueur", "On les trouve en surface, dans les grottes, ou auprès des dodelines."); return }
-        partie.eclats -= p.cout; partie.phares.append(p.n); monde.pose(p.x, p.y, p.z, B.coeurVif); son(.phare); signaux.append(.sauve)
+        partie.eclats -= p.cout; merite(25); partie.phares.append(p.n); monde.pose(p.x, p.y, p.z, B.coeurVif); son(.phare); signaux.append(.sauve)
         if partie.phares.count == 5 { annonce("Le pays s’éveille", "Les cinq phares brillent. Cette nuit, regarde le ciel.") } else { annonce("Un phare se ravive", "Une nouvelle voix rejoint la musique. Tu reviendras ici si la brume t’emporte.") }
     }
 
@@ -353,6 +369,36 @@ public final class Jeu {
 
     /// Range les animaux de ferme devant le joueur, pour contrôler leur dessin.
     public func ferme() { auPhare(phares[0]); joueur.z += 8; faune.ferme(joueur.x, joueur.y, joueur.z); menaces.vide() }
+
+    // MARK: braises, ateliers et malles
+    /// Pose les trois ateliers devant le joueur, pour contrôler leur dessin.
+    public func exposeAteliers() { auPhare(phares[0]); joueur.z += 8; faune.vide(); menaces.vide(); let x = bas(joueur.x), y = bas(joueur.y + 0.01), z = bas(joueur.z) - 3; for (i, b) in [B.etabli, B.atre, B.malle].enumerated() { monde.pose(x - 2 + i * 2, y, z, b) } }
+    /// Ajoute des braises ; au passage d'un rang, la flamme grandit et se remplit.
+    private func merite(_ n: Int) {
+        let avant = partie.rang; partie.braises = (partie.braises ?? 0) + n
+        if partie.rang > avant { partie.flamme = partie.flammeMax; son(.aube); annonce("Ta flamme grandit", "Rang \(partie.rang) : elle monte désormais jusqu’à \(Int(partie.flammeMax)).") }
+    }
+    /// Cherche les ateliers dans un rayon de quatre blocs.
+    private func repereAteliers() {
+        var o = Set<Int>(); let x = bas(joueur.x), y = bas(joueur.y), z = bas(joueur.z)
+        for j in y - 2...y + 3 { for k in z - 4...z + 4 { for i in x - 4...x + 4 { let b = monde.bloc(i, j, k); if b == B.etabli || b == B.atre { o.insert(b) } } } }
+        postes = o
+    }
+    /// Une recette d'atelier ne se fait que près de l'atelier voulu.
+    public func faisable(_ r: Recette) -> Bool { partie.libre || r.poste == 0 || postes.contains(r.poste) }
+    @discardableResult public func faconne(_ r: Recette) -> Bool { faisable(r) && partie.faconne(r) }
+    /// Contenu de la malle ouverte, trié.
+    public var contenuMalle: [(id: Int, n: Int)] { (malleOuverte.flatMap { partie.malles?[$0] } ?? [:]).sorted { $0.key < $1.key }.map { ($0.key, $0.value) } }
+    /// Dépose dans la malle ouverte tout ce que la besace contient de cet élément.
+    public func range(_ id: Int) {
+        guard let k = malleOuverte, !partie.libre, id != B.eclat else { return }; let n = partie.nb(id); guard n > 0, partie.retire(id, n) else { return }
+        var m = partie.malles ?? [:]; m[k, default: [:]][id, default: 0] += n; partie.malles = m
+    }
+    /// Reprend dans la besace tout ce que la malle ouverte contient de cet élément.
+    public func reprend(_ id: Int) {
+        guard let k = malleOuverte, var m = partie.malles, let n = m[k]?[id] else { return }
+        m[k]?[id] = nil; if m[k]?.isEmpty == true { m[k] = nil }; partie.malles = m; partie.ajoute(id, n)
+    }
 
     // MARK: dessin
     public func pieces() -> Pieces {

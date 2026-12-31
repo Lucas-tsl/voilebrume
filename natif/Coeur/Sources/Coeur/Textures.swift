@@ -152,6 +152,38 @@ public struct Textures: Sendable {
         case B.rideau: return Carreau(base, x % 4 == 0 ? -1 : x % 4 == 2 ? 1 : 0, em: 0.2, br: 0.3)
         case B.nid: let cerne = Int(rayon * 1.1) % 2 == 0; return Carreau(base, cerne ? 1 : a > 0.9 ? -2 : -1, br: 0.08, h: cerne ? 0.4 : -0.4)
         case B.eau: return Carreau(base, 0, br: 1)
+        case B.etabli:
+            // Plateau de planches, un diapason incrusté dessus ; flancs à montants sombres.
+            if face == dessus {
+                if bord { return Carreau(0x6b4a34, -1, br: 0.2) }
+                let fourche = (x == 5 || x == 10) && y >= 7 && y <= 12 || y == 7 && x >= 5 && x <= 10 || (x == 7 || x == 8) && y >= 2 && y <= 7
+                if fourche { return Carreau(0x4f9d8f, 2, em: 0.2, br: 0.9, h: 0.6) }
+                return Carreau(base, x % 4 == 0 ? -2 : Int(al(4, x / 4, 0) * 3) - 1, br: 0.2, h: x % 4 == 0 ? -1 : 0)
+            }
+            if face == dessous { return Carreau(0x6b4a34, x % 4 == 0 ? -2 : 0) }
+            if y >= 12 { return Carreau(base, y == 12 ? -2 : y == 15 ? 1 : 0, br: 0.2) }
+            if x < 3 || x > 12 { return Carreau(0x6b4a34, x == 2 || x == 13 ? -2 : 0) }
+            return Carreau(0x3a3038, y == 6 || y == 7 ? 1 : -1, br: 0.05, h: -1)
+        case B.atre:
+            // Pierres appareillées ; une gueule où rougeoie la braise ; un lit de braises sur le dessus.
+            if face == dessus {
+                if carre > 5.5 { return plaques(4, 3, base) }
+                return Carreau(a > 0.6 ? 0xffb347 : 0xe2572b, a > 0.6 ? 2 : 0, em: 0.5 + a * 0.5, br: 0.4, h: -1)
+            }
+            if face == flanc && x >= 4 && x <= 11 && y >= 2 && y <= 9 && !(y == 9 && (x == 4 || x == 11)) {
+                if y <= 4 { return Carreau(a > 0.5 ? 0xffb347 : 0xe2572b, a > 0.5 ? 2 : 0, em: 0.6 + a * 0.4, br: 0.4, h: -1) }
+                return Carreau(0x2a2226, a > 0.85 ? 1 : -1, em: a > 0.93 ? 0.5 : 0.04, br: 0.05, h: -1)
+            }
+            return plaques(4, 3, base)
+        case B.malle:
+            // Vannerie de ruban tressé, ceinte d'une bande claire ; un fermoir qui luit comme une goutte de brume.
+            if face == flanc && (y == 10 || y == 11) {
+                if x == 7 || x == 8 { return Carreau(0xd9f2e6, 3, em: 0.6, br: 0.9, h: 0.8) }
+                return Carreau(0xd8c4ae, y == 10 ? -1 : 1, br: 0.5, h: 0.5)
+            }
+            if face != flanc && (bord || x == 7 || x == 8) { return Carreau(0xd8c4ae, bord ? -1 : 1, br: 0.5, h: 0.5) }
+            let horiz = (x / 2 + y / 2) % 2 == 0, k = horiz ? y % 2 : x % 2
+            return Carreau(base, k == 0 ? -1 : 1, br: 0.14, h: k == 0 ? -0.5 : 0.3)
         default: return Carreau(base, paliers(nb(3, 1), 0.36, 0.64))
         }
     }

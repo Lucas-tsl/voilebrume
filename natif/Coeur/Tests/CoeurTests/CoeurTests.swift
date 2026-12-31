@@ -103,6 +103,26 @@ final class CoeurTests: XCTestCase {
         let avant = j.partie.nb(B.rideau); vers(.mouton); j.interagit(); XCTAssertEqual(j.partie.nb(B.rideau), avant + 1); j.interagit(); XCTAssertEqual(j.partie.nb(B.rideau), avant + 1)
         vers(.chien); j.interagit(); XCTAssertGreaterThan(j.faune.liste.first { $0.espece == .chien }!.suit, 100)
     }
+    func testBraisesEtAteliers() throws {
+        let j = pret(Partie(nom: "", graine: graine("brise"), mode: .voyage, hostile: false)); avance(j, 0.5)
+        // Les rangs : 20 braises pour le premier, 60 pour le deuxième ; la flamme grandit avec eux.
+        var p = j.partie; XCTAssertEqual(p.rang, 0); p.braises = 19; XCTAssertEqual(p.rang, 0); p.braises = 20; XCTAssertEqual(p.rang, 1); p.braises = 59; XCTAssertEqual(p.rang, 1); p.braises = 60; XCTAssertEqual(p.rang, 2)
+        XCTAssertEqual(p.flammeMax, 112); XCTAssertEqual(p.resteAvantRang, 60)
+        // Une ancienne sauvegarde, sans braises ni malles, se relit.
+        var vieux = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any]); vieux["braises"] = nil; vieux["malles"] = nil
+        XCTAssertEqual(try JSONDecoder().decode(Partie.self, from: JSONSerialization.data(withJSONObject: vieux)).rang, 0)
+        // L'établi : une arme de cuivre ne se façonne que près de lui.
+        let r = try XCTUnwrap(recette(O.lame2)); XCTAssertEqual(r.poste, B.etabli); for (b, n) in r.cout { j.partie.ajoute(b, n) }
+        XCTAssertFalse(j.faisable(r)); XCTAssertFalse(j.faconne(r)); XCTAssertEqual(j.partie.nb(O.lame2), 0)
+        let x = bas(j.joueur.x), y = bas(j.joueur.y), z = bas(j.joueur.z)
+        j.monde.pose(x + 2, y, z, B.etabli); avance(j, 0.6); XCTAssertTrue(j.faisable(r)); XCTAssertTrue(j.faconne(r)); XCTAssertEqual(j.partie.nb(O.lame2), 1)
+        XCTAssertFalse(j.faisable(try XCTUnwrap(recette(B.verre))))
+        // La malle : on range, on reprend, et le contenu survit à la sauvegarde.
+        j.partie.ajoute(B.terreau, 7); j.malleOuverte = "1,2,3"; j.range(B.terreau); XCTAssertEqual(j.partie.nb(B.terreau), 0); XCTAssertEqual(j.contenuMalle.first?.n, 7)
+        let relu = try JSONDecoder().decode(Partie.self, from: JSONEncoder().encode(j.instantane())); XCTAssertEqual(relu.malles?["1,2,3"]?[B.terreau], 7)
+        j.reprend(B.terreau); XCTAssertEqual(j.partie.nb(B.terreau), 7); XCTAssertTrue(j.contenuMalle.isEmpty)
+        for b in [B.etabli, B.atre, B.malle] { XCTAssertNotNil(recette(b)); XCTAssertFalse(fiche(b).role.isEmpty) }
+    }
     func testNage() {
         struct Lac: Milieu {
             func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { y < 5 || (z < -4 && y < 10) }

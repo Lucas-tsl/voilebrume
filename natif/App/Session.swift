@@ -10,7 +10,7 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
     enum Ecran: Equatable { case titre, creation, chargement(Double), jeu, sac, pause, reglages(Bool), panne(String) }
     struct Annonce: Equatable { let id = UUID(), titre: String, detail: String }
     /// Copie légère de ce que l'interface affiche, rafraîchie quinze fois par seconde.
-    struct Tableau: Equatable { var flamme = 100, eclats = 0, objectif = "", invite = "", progres = 0.0, ceinture = [Int](), nombres = [Int](), choix = 0, libre = false, reperes = [String](), sousEau = false, mesures = "", px = 0.0, pz = 0.0, lacet = 0.0, lieu = "", actif = "" }
+    struct Tableau: Equatable { var rang = 0; var flamme = 100, eclats = 0, objectif = "", invite = "", progres = 0.0, ceinture = [Int](), nombres = [Int](), choix = 0, libre = false, reperes = [String](), sousEau = false, mesures = "", px = 0.0, pz = 0.0, lacet = 0.0, lieu = "", actif = "" }
 
     @Published var ecran = Ecran.titre { didSet { if ecran != oldValue { entrees = Entrees(); touches.removeAll(); capture?(ecran == .jeu) } } }
     @Published var carte: CGImage?; private(set) var carteCentre = (x: 0, z: 0); private var carteEnCours = false, carteFaite = (x: 1e9, z: 1e9)
@@ -37,7 +37,7 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
 
     // MARK: écrans
     func lance(_ p: Partie) { debutCharge = CACurrentMediaTime(); Journal.note("Monde ouvert : mode \(p.mode.rawValue), menaces \(p.hostile ? "oui" : "non"), graine \(p.graine), \(p.phares.count) phare(s), \(Int(p.temps / 60)) min de jeu"); carte = nil; carteFaite = (1e9, 1e9); son.reveille(); son.un(.ui); jeu = Jeu(p); applique(); ecran = .chargement(0) }
-    func joue() { son.un(.ui); ecran = .jeu }
+    func joue() { son.un(.ui); jeu.malleOuverte = nil; ecran = .jeu }
     func pause() { if ecran == .jeu || ecran == .sac { sauve(); ecran = .pause } }
     func quitte() { sauve(); Journal.note("Retour au titre"); parties = coffre?.liste() ?? []; decor(); annonce = nil; ecran = .titre }
     func efface(_ p: Partie) { try? coffre?.efface(p.id); parties.removeAll { $0.id == p.id } }
@@ -48,7 +48,9 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
     }
     func choisis(_ i: Int) { guard ecran == .jeu else { return }; jeu.partie.choix = ((i % 7) + 7) % 7; son.un(.ui); let b = jeu.partie.actif; if b > 0 { dit(nomDe(b), OBJETS[b]?.aide ?? "") }; rafraichit() }
     func equipe(_ b: Int) { jeu.partie.equipe(b); son.un(.ui); rafraichit(); objectWillChange.send() }
-    func faconne(_ r: Recette) { if jeu.partie.faconne(r) { son.un(.facon); rafraichit(); objectWillChange.send() } }
+    func range(_ b: Int) { jeu.range(b); son.un(.ui); rafraichit(); objectWillChange.send() }
+    func reprend(_ b: Int) { jeu.reprend(b); son.un(.ui); rafraichit(); objectWillChange.send() }
+    func faconne(_ r: Recette) { if jeu.faconne(r) { son.un(.facon); rafraichit(); objectWillChange.send() } }
     func interagit() { if ecran == .jeu { jeu.interagit() } }
     func sac() { if ecran == .jeu { son.un(.ui); ecran = .sac } else if ecran == .sac { joue() } }
     func dit(_ t: String, _ d: String) {
@@ -83,6 +85,7 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
             case .voileBlanc: voile = 1
             case let .secousse(f): secousse = min(1, secousse + f); if f >= 0.25 { vibre(f) }
             case .sauve: sauve()
+            case .malle: ecran = .sac
             }
         }
         blessure = max(0, blessure - dt * 1.8); voile = max(0, voile - dt * 0.9); secousse = max(0, secousse - dt * 4)
@@ -100,7 +103,7 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
         return Vue(oeil: V3(X, hautTitre, Z), lacet: atan2(-d.x, -d.z), tangage: atan2(d.y, hypot(d.x, d.z)), roulis: 0, champ: 66, main: false)
     }
     func rafraichit() {
-        let p = jeu.partie; var t = Tableau(); t.flamme = max(0, Int(p.flamme.rounded(.up))); t.eclats = p.eclats; t.objectif = jeu.objectif; t.invite = jeu.invite; t.progres = jeu.progres
+        let p = jeu.partie; var t = Tableau(); t.rang = p.rang; t.flamme = max(0, Int(p.flamme.rounded(.up))); t.eclats = p.eclats; t.objectif = jeu.objectif; t.invite = jeu.invite; t.progres = jeu.progres
         t.ceinture = p.ceinture; t.nombres = p.ceinture.map { $0 == 0 ? 0 : p.nb($0) }; t.choix = p.choix; t.libre = p.libre
         if reglages.mesures { t.mesures = String(format: "%.0f images/s\n%d triangles\n%.1f  %.1f  %.1f\ngraine %d", ips, moteur?.triangles ?? 0, jeu.joueur.x, jeu.joueur.y, jeu.joueur.z, p.graine) }
         let q = jeu.joueur, g = jeu.monde.gen, gx = Int(q.x.rounded(.down)), gz = Int(q.z.rounded(.down))

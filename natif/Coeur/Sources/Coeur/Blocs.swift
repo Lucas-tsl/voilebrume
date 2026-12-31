@@ -18,7 +18,7 @@ public struct Matiere: Sendable {
     }
 }
 public enum B {
-    public static let vide = 0, mousse = 1, terreau = 2, feuilletee = 3, basalte = 4, sel = 5, poudre = 6, corail = 7, lilas = 8, ruban = 9, voile = 10, verre = 11, ambre = 12, eclat = 13, souffleur = 14, tresse = 15, ondulee = 16, lanterne = 17, vitrail = 18, socle = 19, coeur = 20, coeurVif = 21, poli = 22, cuivre = 23, etoilite = 24, rideau = 25, nid = 26, rousse = 27, eau = 28, neige = 29
+    public static let vide = 0, mousse = 1, terreau = 2, feuilletee = 3, basalte = 4, sel = 5, poudre = 6, corail = 7, lilas = 8, ruban = 9, voile = 10, verre = 11, ambre = 12, eclat = 13, souffleur = 14, tresse = 15, ondulee = 16, lanterne = 17, vitrail = 18, socle = 19, coeur = 20, coeurVif = 21, poli = 22, cuivre = 23, etoilite = 24, rideau = 25, nid = 26, rousse = 27, eau = 28, neige = 29, etabli = 30, atre = 31, malle = 32
 }
 public let MATIERES: [Matiere] = [
     Matiere("Vide", 0x000000, .infinity, .mou, transparent: true, posable: false),
@@ -51,6 +51,9 @@ public let MATIERES: [Matiere] = [
     Matiere("Feuille rousse", 0xb5804f, 0.2, .mou),
     Matiere("Eau", 0x3f7f96, .infinity, .mou, transparent: true, posable: false),
     Matiere("Neige", 0xe4ebef, 0.25, .sable),
+    Matiere("Établi d’accordeur", 0xa97c52, 0.7, .bois),
+    Matiere("Âtre à braise", 0x8a8078, 1.2, .pierre, lueur: 5),
+    Matiere("Malle de brume", 0x9c7a5a, 0.7, .bois),
 ]
 
 /// Objets tenus en main. Leurs identifiants commencent à 100 pour ne jamais croiser une matière.
@@ -86,32 +89,36 @@ public let OBJETS: [Int: Objet] = [
 ]
 public func nomDe(_ id: Int) -> String { OBJETS[id]?.nom ?? MATIERES[id].nom }
 
-public struct Recette: Sendable, Identifiable { public let sortie: Int, quantite: Int, cout: [(Int, Int)]; public var id: Int { sortie } }
+/// `poste` : l'atelier qui doit se trouver à portée de main (0 : rien, la recette se fait à mains nues).
+public struct Recette: Sendable, Identifiable { public let sortie: Int, quantite: Int, cout: [(Int, Int)]; public var poste = 0; public var id: Int { sortie } }
 public let RECETTES: [Recette] = [
     Recette(sortie: O.dia1, quantite: 1, cout: [(B.ruban, 3), (B.feuilletee, 3)]),
     Recette(sortie: O.lame1, quantite: 1, cout: [(B.ruban, 2), (B.feuilletee, 5)]),
     Recette(sortie: B.lanterne, quantite: 2, cout: [(B.ambre, 1), (B.voile, 2)]),
     Recette(sortie: B.nid, quantite: 1, cout: [(B.mousse, 6), (B.voile, 4)]),
     Recette(sortie: B.rideau, quantite: 2, cout: [(B.voile, 3)]),
-    Recette(sortie: O.refuge, quantite: 1, cout: [(B.tresse, 24), (B.lanterne, 1)]),
-    Recette(sortie: O.passerelle, quantite: 1, cout: [(B.tresse, 14)]),
-    Recette(sortie: O.dia2, quantite: 1, cout: [(B.cuivre, 5), (B.tresse, 4)]),
-    Recette(sortie: O.lame2, quantite: 1, cout: [(B.cuivre, 7), (B.ruban, 2)]),
-    Recette(sortie: O.pique, quantite: 1, cout: [(B.cuivre, 4), (B.tresse, 6)]),
-    Recette(sortie: O.maillet1, quantite: 1, cout: [(B.cuivre, 8), (B.ruban, 4)]),
-    Recette(sortie: O.ecu, quantite: 1, cout: [(B.cuivre, 6), (B.tresse, 6), (B.lanterne, 1)]),
-    Recette(sortie: O.harpe1, quantite: 1, cout: [(B.ruban, 6), (B.tresse, 8), (B.cuivre, 3)]),
-    Recette(sortie: O.fronde, quantite: 1, cout: [(B.ruban, 4), (B.voile, 6), (B.ambre, 2)]),
-    Recette(sortie: O.dia3, quantite: 1, cout: [(B.etoilite, 4), (B.cuivre, 4)]),
-    Recette(sortie: O.lame3, quantite: 1, cout: [(B.etoilite, 6), (B.cuivre, 3)]),
-    Recette(sortie: O.pique2, quantite: 1, cout: [(B.etoilite, 5), (B.tresse, 6)]),
-    Recette(sortie: O.maillet2, quantite: 1, cout: [(B.etoilite, 7), (B.cuivre, 4)]),
-    Recette(sortie: O.harpe2, quantite: 1, cout: [(B.etoilite, 5), (B.ambre, 4), (B.cuivre, 3)]),
+    Recette(sortie: O.refuge, quantite: 1, cout: [(B.tresse, 24), (B.lanterne, 1)], poste: B.etabli),
+    Recette(sortie: O.passerelle, quantite: 1, cout: [(B.tresse, 14)], poste: B.etabli),
+    Recette(sortie: O.dia2, quantite: 1, cout: [(B.cuivre, 5), (B.tresse, 4)], poste: B.etabli),
+    Recette(sortie: O.lame2, quantite: 1, cout: [(B.cuivre, 7), (B.ruban, 2)], poste: B.etabli),
+    Recette(sortie: O.pique, quantite: 1, cout: [(B.cuivre, 4), (B.tresse, 6)], poste: B.etabli),
+    Recette(sortie: O.maillet1, quantite: 1, cout: [(B.cuivre, 8), (B.ruban, 4)], poste: B.etabli),
+    Recette(sortie: O.ecu, quantite: 1, cout: [(B.cuivre, 6), (B.tresse, 6), (B.lanterne, 1)], poste: B.etabli),
+    Recette(sortie: O.harpe1, quantite: 1, cout: [(B.ruban, 6), (B.tresse, 8), (B.cuivre, 3)], poste: B.etabli),
+    Recette(sortie: O.fronde, quantite: 1, cout: [(B.ruban, 4), (B.voile, 6), (B.ambre, 2)], poste: B.etabli),
+    Recette(sortie: O.dia3, quantite: 1, cout: [(B.etoilite, 4), (B.cuivre, 4)], poste: B.etabli),
+    Recette(sortie: O.lame3, quantite: 1, cout: [(B.etoilite, 6), (B.cuivre, 3)], poste: B.etabli),
+    Recette(sortie: O.pique2, quantite: 1, cout: [(B.etoilite, 5), (B.tresse, 6)], poste: B.etabli),
+    Recette(sortie: O.maillet2, quantite: 1, cout: [(B.etoilite, 7), (B.cuivre, 4)], poste: B.etabli),
+    Recette(sortie: O.harpe2, quantite: 1, cout: [(B.etoilite, 5), (B.ambre, 4), (B.cuivre, 3)], poste: B.etabli),
     Recette(sortie: B.tresse, quantite: 4, cout: [(B.ruban, 2)]),
-    Recette(sortie: B.ondulee, quantite: 3, cout: [(B.sel, 2)]),
-    Recette(sortie: B.poli, quantite: 2, cout: [(B.basalte, 2)]),
-    Recette(sortie: B.verre, quantite: 2, cout: [(B.poudre, 3)]),
-    Recette(sortie: B.vitrail, quantite: 2, cout: [(B.verre, 1), (B.lilas, 1)]),
+    Recette(sortie: B.etabli, quantite: 1, cout: [(B.ruban, 4), (B.feuilletee, 2)]),
+    Recette(sortie: B.atre, quantite: 1, cout: [(B.feuilletee, 8), (B.ambre, 1)]),
+    Recette(sortie: B.malle, quantite: 1, cout: [(B.tresse, 6), (B.voile, 2)]),
+    Recette(sortie: B.ondulee, quantite: 3, cout: [(B.sel, 2)], poste: B.atre),
+    Recette(sortie: B.poli, quantite: 2, cout: [(B.basalte, 2)], poste: B.atre),
+    Recette(sortie: B.verre, quantite: 2, cout: [(B.poudre, 3)], poste: B.atre),
+    Recette(sortie: B.vitrail, quantite: 2, cout: [(B.verre, 1), (B.lilas, 1)], poste: B.atre),
     Recette(sortie: B.voile, quantite: 2, cout: [(B.mousse, 2), (B.ruban, 1)]),
 ]
 public let NB = MATIERES.count
