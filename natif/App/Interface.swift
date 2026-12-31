@@ -279,11 +279,18 @@ private struct Besace: View {
             Capsule().fill(creme.opacity(0.16)).frame(height: 5).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(abricot).frame(width: g.size.width * min(1, max(0.04, k))) } }
         }.accessibilityElement(children: .ignore).accessibilityLabel("\(t) : \(v)")
     }
+    /// Ce que coûte une recette, et l'atelier qu'elle demande.
+    private func detail(_ r: Recette, _ p: Partie, _ pres: Bool) -> String {
+        let cout: String = r.cout.map { (c: (Int, Int)) -> String in "\(min(p.nb(c.0), 99))/\(c.1) \(nomDe(c.0).lowercased())" }.joined(separator: " · ")
+        if r.poste == 0 { return cout }
+        let poste: String = nomDe(r.poste).lowercased()
+        return pres ? cout + " · " + poste + " à portée" : cout + " · à faire près d’un atelier : " + poste
+    }
     private func atelier(_ p: Partie) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Façonner").font(titreP(22))
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) { ForEach(RECETTES) { r in let pres = s.jeu.faisable(r), ok = !p.libre && p.possible(r) && pres
-                Button { vu = r.sortie; s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(r.cout.map { "\(min(p.nb($0.0), 99))/\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: " · ") + (r.poste == 0 ? "" : pres ? " · " + nomDe(r.poste).lowercased() + " à portée" : " · à faire près d’un atelier : " + nomDe(r.poste).lowercased())).font(texteP(12)).opacity(0.85) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).modifier(survol(r.sortie)).accessibilityHint(ok ? "" : pres ? "Il manque des matières" : "Il faut se tenir près de l’atelier") } }
+                Button { vu = r.sortie; s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(detail(r, p, pres)).font(texteP(12)).opacity(0.85) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).modifier(survol(r.sortie)).accessibilityHint(ok ? "" : "Il manque des matières ou l’atelier voulu") } }
         }
     }
 }
