@@ -61,9 +61,9 @@ static float3 eclaire(Matiere m, float3 p, constant Cadre &c, depth2d_array<floa
     float dir = max(nl, 0.) + m.transl * max(-nl, 0.) * .6 + m.transl * .12;
     float s = dir > 0. ? ombre(p, m.n, c, to) * smoothstep(.5, .9, m.ciel) : 0.;
     float3 v = normalize(c.oeil.xyz - p);
-    float3 amb = mix(c.ambBas.rgb, c.ambHaut.rgb, m.n.y * .5 + .5) * o * mix(.045, 1., cl);
+    float3 amb = mix(c.ambBas.rgb, c.ambHaut.rgb, m.n.y * .5 + .5) * o * mix(.075, 1., cl);
     float d = length(p - c.oeil.xyz);
-    amb += o * (float3(1., .66, .34) * pow(max(m.halo, 0.), 1.7) * .95 + float3(.75, .9, 1.) * .055 * (1. - smoothstep(1., 10., d)) * (1. - cl * c.soleil.w));
+    amb += o * (float3(1., .66, .34) * pow(max(m.halo, 0.), 1.7) * .95 + float3(.75, .9, 1.) * .2 * (1. - smoothstep(1., 15., d)) * (1. - cl * c.soleil.w));
     float3 l = m.alb * (c.lumiere.rgb * dir * s + amb);
     float3 h = normalize(v + c.lampe.xyz); float e = exp2(3. + m.brillance * 6.);
     float f = .04 + .96 * pow(1. - max(dot(v, h), 0.), 5.);
@@ -152,7 +152,9 @@ vertex VH brinV(uint id [[vertex_id]], const device Brin *v [[buffer(0)]], const
     // L'herbe s'écarte des pas du joueur.
     float3 q = p - (c.oeil.xyz - float3(0, 1.4, 0)); float l = length(q);
     if (!feuille && l < 1.1) p += float3(q.x, -.25, q.z) / max(l, .1) * (1.1 - l) * s * .45;
-    o.monde = p; o.pos = al > 1. - smoothstep(46., 74., d) ? float4(0., 0., -9., 1.) : c.vp * float4(p, 1.);
+    o.monde = p; o.pos = c.vp * float4(p, 1.);
+    // Trop loin : le sommet passe derrière le plan éloigné sans bouger à l'écran, pour ne jamais étirer un brin à demi masqué.
+    if (al > 1. - smoothstep(46., 74., d)) o.pos.z = o.pos.w * 2.;
     float g = n3(p * .055); float3 k = coul[b.matiere].rgb; if (b.matiere != 8) k *= mix(float3(.86, .95, .82), float3(1.16, 1.06, .84), g);
     o.coul = k * (feuille ? .72 + al * .6 : mix(.62, 1.25, s) * (.85 + al * .3)); o.n = feuille ? normalize(float3(cos(al * 40.), .9, sin(al * 40.))) : float3(0, 1, 0);
     o.ciel = b.ciel / 250.; o.halo = b.halo / 250.;
@@ -224,11 +226,11 @@ vertex VPt poussiereV(uint id [[vertex_id]], uint in [[instance_id]], constant C
     float3 r = float3(h1(float3(in, 1, 7)), h1(float3(in, 5, 3)), h1(float3(in, 9, 2))), b = float3(44., 26., 44.); float t = c.oeil.w;
     float3 p = r * b + float3(sin(t * .3 + r.y * 20.), t * .3, cos(t * .25 + r.x * 20.)); float3 w = p - c.oeil.xyz; w = w - b * floor(w / b) - b * .5;
     float2 k = float2(id & 1, id >> 1) * 2. - 1.; float d = length(w), sz = .022 + .02 * c.lune.w;
-    VPt o; o.uv = k; o.a = (.4 + .6 * sin(t * 1.5 + r.z * 50.)) * smoothstep(20., 9., d) * smoothstep(.8, 2., d);
+    VPt o; o.uv = k; o.a = (.4 + .6 * sin(t * 1.5 + r.z * 50.)) * (1. - smoothstep(9., 20., d)) * smoothstep(.8, 2., d);
     o.pos = c.vp * float4(c.oeil.xyz + w + (normalize(c.droite.xyz) * k.x + normalize(c.haut.xyz) * k.y) * sz, 1.); return o;
 }
 fragment float4 poussiereF(VPt i [[stage_in]], constant Cadre &c [[buffer(1)]]) {
-    return float4(mix(c.hazeSol.rgb * .5, float3(.5, 1.9, 1.2), c.lune.w) * smoothstep(1., 0., length(i.uv)) * max(i.a, 0.) * mix(.35, 1., c.lune.w), 0.);
+    return float4(mix(c.hazeSol.rgb * .5, float3(.5, 1.9, 1.2), c.lune.w) * (1. - smoothstep(0., 1., length(i.uv))) * max(i.a, 0.) * mix(.35, 1., c.lune.w), 0.);
 }
 
 // MARK: finition

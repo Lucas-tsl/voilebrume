@@ -43,10 +43,11 @@ struct Racine: View {
 
 private struct Panneau<C: View>: View {
     let largeur: CGFloat; @ViewBuilder var contenu: C
+    private var page: some View { VStack(alignment: .leading, spacing: 16) { contenu }.padding(26).frame(maxWidth: .infinity, alignment: .leading) }
     var body: some View {
         ZStack { Color.black.opacity(0.35).ignoresSafeArea()
-            ScrollView { VStack(alignment: .leading, spacing: 16) { contenu }.padding(26).frame(maxWidth: .infinity, alignment: .leading) }.scrollBounceBehavior(.basedOnSize)
-                .frame(maxWidth: largeur).fixedSize(horizontal: false, vertical: true).background(nuit.opacity(0.9), in: Galet(r: 28)).padding(18) }
+            ViewThatFits(in: .vertical) { page; ScrollView { page } }
+                .frame(maxWidth: largeur).background(nuit.opacity(0.9), in: Galet(r: 28)).padding(18) }
     }
 }
 private struct Titre: View {
@@ -163,19 +164,18 @@ private struct Besace: View {
     var body: some View {
         let p = s.jeu.partie, c = p.contenu
         ViewThatFits(in: .horizontal) { HStack(alignment: .top, spacing: 30) { gauche(p, c).frame(width: 330); droite(p).frame(width: 420) }; VStack(alignment: .leading, spacing: 20) { gauche(p, c); droite(p) } }
-        Button("Refermer") { s.joue() }.buttonStyle(Bouton())
     }
     private func gauche(_ p: Partie, _ c: [Int]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Besace").font(titreP(28)); Text(c.isEmpty ? "Ta besace est vide. Creuse quelques blocs pour la remplir." : "Choisis une matière pour la placer dans la perle \(p.choix + 1) de ta ceinture.").font(texteP(15)).fixedSize(horizontal: false, vertical: true)
+            HStack { Text("Besace").font(titreP(28)); Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }; Text(c.isEmpty ? "Ta besace est vide. Creuse quelques blocs pour la remplir." : "Choisis une matière pour la placer dans la perle \(p.choix + 1) de ta ceinture.").font(texteP(15)).fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 52))], spacing: 10) { ForEach(c, id: \.self) { b in Button { s.equipe(b) } label: { Perle(s: s, id: b, n: p.nb(b), choisie: p.ceinture.contains(b)) }.buttonStyle(.plain).help(nomDe(b)) } }
         }
     }
     private func droite(_ p: Partie) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Façonner").font(titreP(28))
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) { ForEach(RECETTES) { r in let ok = !p.libre && p.possible(r)
-                Button { s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(r.cout.map { "\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: " + ")).font(texteP(12)).opacity(0.8) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.55) }.buttonStyle(.plain).disabled(!ok) } }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) { ForEach(RECETTES) { r in let ok = !p.libre && p.possible(r)
+                Button { s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(r.cout.map { "\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: " + ")).font(texteP(12)).opacity(0.8) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).allowsHitTesting(ok).accessibilityHint(ok ? "" : "Il manque des matières") } }
         }
     }
 }

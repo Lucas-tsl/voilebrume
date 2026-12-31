@@ -27,7 +27,7 @@ struct Reglages: Codable, Equatable { var portee = 8, volume = 0.8, musique = 0.
     }
     func branche(_ m: Moteur) { moteur = m; applique() }
     private func applique() { moteur?.halo = reglages.halo; moteur?.ombresActives = reglages.ombres; moteur?.portee = reglages.portee; if jeu != nil, jeu.monde.rayon != reglages.portee { jeu.monde.regle(reglages.portee) } }
-    private func decor() { var p = Partie(nom: "", graine: 20260, mode: .voyage, hostile: false); p.heure = 0.045; jeu = Jeu(p, demo: true); applique() }
+    private func decor() { var p = Partie(nom: "", graine: 20260, mode: .voyage, hostile: false); p.heure = 0.1; jeu = Jeu(p, demo: true); applique() }
 
     // MARK: écrans
     func lance(_ p: Partie) { son.reveille(); son.un(.ui); jeu = Jeu(p); applique(); ecran = .chargement(0) }
