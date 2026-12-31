@@ -110,6 +110,8 @@ static float4 fragBloc(VB i, constant Cadre &c, texture2d_array<float> tc, textu
     float2 pente = (rl.rg - .502) * 2.;
     m.n = normalize(FN[f] + incl * .8 + (U * pente.x + V * pente.y) * .75);
     m.alb *= (1. + ar * .14) * mix(.72, 1.08, rl.b);
+    // De larges nuances à l'échelle du paysage : la répétition des dalles ne se voit plus.
+    if (tx.a < .05 && !eau) m.alb *= .9 + .2 * n3(i.monde * .11 + float(i.couche) * 7.);
     // Grandes variations de teinte, pour que deux prairies ne se ressemblent pas.
     if (i.couche == 1 || i.couche == 10 || i.couche == 27) { float g = n3(i.loc * .055); m.alb *= mix(float3(.86, .95, .82), float3(1.16, 1.06, .84), g); }
     float t = c.oeil.w, cl = m.ciel * m.ciel;

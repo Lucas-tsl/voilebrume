@@ -64,6 +64,8 @@ import SwiftUI
         case (.jeu, 3): session.interagit()
         case (.jeu, 4): session.jeu.rentre()
         case (.jeu, 99): session.reglages.mesures.toggle()
+        case (.jeu, 46): session.reglages.carte.toggle()
+        case (.jeu, 40): session.reglages.touches.toggle()
         case (.jeu, let k): if let i = [18, 19, 20, 21, 23, 22, 26].firstIndex(of: k) { session.choisis(i) } else { session.touches.insert(k) }
         default: break
         }

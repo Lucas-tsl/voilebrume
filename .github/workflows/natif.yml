@@ -15,7 +15,7 @@ jobs:
       - run: cd natif && xcodegen
       - name: Compile pour Mac (Apple Silicon et Intel)
         run: |
-          cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-Mac -configuration Release -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build 2>&1 | grep -E "error|warning: unre|BUILD|\.metal" | head -80
+          cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-Mac -configuration Release -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER build 2>&1 | grep -E "error|warning: unre|BUILD|\.metal" | head -80
       - name: Dessine les vues de contrôle
         run: cd natif && ./build/Build/Products/Release/Voilebrume.app/Contents/MacOS/Voilebrume --captures "$PWD/captures"
         timeout-minutes: 5
@@ -31,6 +31,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: captures, path: natif/captures }
+      - name: Essai de la mise à jour sur place
+        run: |
+          cd natif && mkdir -p essai && cp -R build/Build/Products/Release/Voilebrume.app essai/
+          E=$(shasum -a 256 Voilebrume-Mac.zip | cut -d" " -f1)
+          if essai/Voilebrume.app/Contents/MacOS/Voilebrume --essai-maj "$PWD/Voilebrume-Mac.zip" 0000; then echo "ÉCHEC  une archive à la mauvaise empreinte a été acceptée"; exit 1; fi
+          essai/Voilebrume.app/Contents/MacOS/Voilebrume --essai-maj "$PWD/Voilebrume-Mac.zip" "$E"
+          codesign --verify --deep --strict essai/Voilebrume.app && essai/Voilebrume.app/Contents/MacOS/Voilebrume --captures "$PWD/essai/vues" | head -3
       - uses: actions/upload-artifact@v4
         with: { name: Voilebrume-Mac, path: natif/Voilebrume-Mac.zip }
   ios:
@@ -50,3 +57,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cd natif/Coeur && swift test
+  publie:
+    # Sur la branche principale seulement, et seulement si le Mac a tout validé : publie la version que le bouton de mise à jour ira chercher.
+    needs: [mac, coeur]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Voilebrume-Mac }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "natif-$GITHUB_RUN_NUMBER" Voilebrume-Mac.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Voilebrume natif, version $GITHUB_RUN_NUMBER" --notes "Version native pour Mac (Apple Silicon et Intel), compilée et contrôlée automatiquement. Depuis le jeu : Réglages, Chercher une mise à jour."

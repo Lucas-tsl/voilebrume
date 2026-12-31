@@ -30,7 +30,7 @@ struct Racine: View {
                 #if os(macOS)
                 .allowsHitTesting(false) // la souris est captée : tout clic va à la scène
                 #endif
-            case .sac: Tableau(s: s).opacity(0.4).allowsHitTesting(false); Panneau(largeur: 860) { Besace(s: s) }
+            case .sac: Tableau(s: s).opacity(0.25).allowsHitTesting(false); Panneau(largeur: 1090) { Besace(s: s) }
             case .pause: Panneau(largeur: 480) { Pause(s: s) }
             case let .reglages(jeu): Panneau(largeur: 460) { PageReglages(s: s, retour: jeu ? .pause : .titre) }
             case let .panne(m): Panneau(largeur: 420) { Text(m).font(texteP(17)) }
@@ -65,6 +65,9 @@ private struct Titre: View {
                     }
                 }
                 HStack { Button("Nouveau monde") { s.ecran = .creation }.buttonStyle(Bouton()); Button("Réglages") { s.ecran = .reglages(false) }.buttonStyle(Bouton(fort: false)) }
+                #if os(macOS)
+                Avis(m: s.maj) { s.ecran = .reglages(false) }
+                #endif
             }.padding(.vertical, 30) }.scrollBounceBehavior(.basedOnSize).defaultScrollAnchor(.center).padding(.leading, 56)
         }
         .confirmationDialog("Supprimer « \(aEffacer?.nom ?? "") » ? Ce monde sera perdu.", isPresented: Binding(get: { aEffacer != nil }, set: { if !$0 { aEffacer = nil } }), titleVisibility: .visible) { Button("Supprimer", role: .destructive) { if let p = aEffacer { s.efface(p) } } }
@@ -123,16 +126,60 @@ private struct Tableau: View {
                         #endif
                         Text(t.invite) } }.buttonStyle(Bouton(fort: false))
                 }
+                if !t.actif.isEmpty { Text(t.actif).font(texteP(13, gras: true)).padding(.horizontal, 11).padding(.vertical, 3).background(nuit.opacity(0.5), in: Capsule()).allowsHitTesting(false) }
                 HStack(spacing: 7) { ForEach(Array(t.ceinture.enumerated()), id: \.offset) { i, b in Perle(s: s, id: b, n: t.nombres[i], choisie: i == t.choix).scaleEffect(i == t.choix ? 1.14 : 1).onTapGesture { s.choisis(i) } } }.padding(.bottom, 14)
             }.padding(.top, 10)
             VStack { Spacer(); HStack { VStack(alignment: .leading, spacing: 6) { if !t.libre { jauge("flame.fill", t.flamme, t.flamme <= 30 ? .red : abricot) }; jauge("sparkle", t.eclats, menthe) }; Spacer() } }.padding(20).allowsHitTesting(false)
             if !t.mesures.isEmpty { VStack { HStack { Text(t.mesures).font(.system(size: 12, design: .monospaced)).padding(8).background(.black.opacity(0.4)); Spacer() }; Spacer() }.padding(12).allowsHitTesting(false) }
+            if s.reglages.carte { VStack { HStack { Spacer(); MiniCarte(s: s) }; Spacer() }.padding(16).padding(.top, haut).allowsHitTesting(false) }
+            #if os(macOS)
+            if s.reglages.touches { VStack { Spacer(); HStack { Spacer(); Touches() } }.padding(18).allowsHitTesting(false) }
+            #endif
             #if os(iOS)
             Tactile(s: s)
             #endif
         }
     }
+    #if os(iOS)
+    private let haut: CGFloat = 58
+    #else
+    private let haut: CGFloat = 0
+    #endif
     private func jauge(_ i: String, _ v: Int, _ c: Color) -> some View { HStack(spacing: 7) { Image(systemName: i).foregroundStyle(c).font(.system(size: 21)).frame(width: 26); Text("\(v)").font(texteP(20, gras: true)).contentTransition(.numericText()) }.shadow(color: .black.opacity(0.5), radius: 2) }
+}
+/// Carte ronde centrée sur le joueur, le nord en haut ; les phares hors champ restent visibles sur le bord.
+private struct MiniCarte: View {
+    @ObservedObject var s: Session
+    var body: some View {
+        let t = s.tableau, d: CGFloat = 150, e = d / 104, c = s.carteCentre, cote = CGFloat(Carte.cote) * e
+        VStack(spacing: 5) {
+            ZStack {
+                Circle().fill(nuit.opacity(0.7))
+                if let i = s.carte { Image(decorative: i, scale: 1).resizable().interpolation(.medium).frame(width: cote, height: cote).offset(x: -CGFloat(t.px - Double(c.x)) * e, y: -CGFloat(t.pz - Double(c.z)) * e) }
+            }
+            .frame(width: d, height: d).clipShape(Circle())
+            .overlay {
+                ForEach(s.jeu.phares.filter { $0.n >= 0 }, id: \.n) { p in
+                    let x = CGFloat(Double(p.x) + 0.5 - t.px) * e, y = CGFloat(Double(p.z) + 0.5 - t.pz) * e, l = max(1, hypot(x, y)), k = min(1, (d / 2 - 5) / l), vif = s.jeu.partie.phares.contains(p.n)
+                    Circle().fill(vif ? abricot : nuit).frame(width: 9, height: 9).overlay(Circle().strokeBorder(abricot, lineWidth: 2)).offset(x: x * k, y: y * k)
+                }
+                Image(systemName: "location.north.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(creme).shadow(color: .black.opacity(0.7), radius: 2).rotationEffect(.radians(-t.lacet))
+                Circle().strokeBorder(creme.opacity(0.55), lineWidth: 2)
+                Text("N").font(texteP(11, gras: true)).padding(.horizontal, 4).background(nuit, in: Capsule()).offset(y: -d / 2)
+            }
+            Text(t.lieu).font(texteP(12, gras: true)).padding(.horizontal, 9).padding(.vertical, 2).background(nuit.opacity(0.5), in: Capsule())
+        }.accessibilityLabel("Mini-carte. \(t.lieu)")
+    }
+}
+/// Rappel des touches utiles, dans le coin de l'écran.
+private struct Touches: View {
+    private let lignes = [("E", "Besace"), ("F", "Agir"), ("1–7", "Ceinture"), ("H", "Retour au phare"), ("M", "Carte"), ("K", "Masquer ce rappel"), ("Échap", "Pause")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) { ForEach(lignes, id: \.0) { l in HStack(spacing: 7) {
+            Text(l.0).font(texteP(11, gras: true)).frame(minWidth: 20).padding(.horizontal, 5).padding(.vertical, 1).background(creme.opacity(0.22), in: RoundedRectangle(cornerRadius: 5))
+            Text(l.1).font(texteP(12)) } } }
+        .padding(10).background(nuit.opacity(0.5), in: Galet(r: 14))
+    }
 }
 private struct Boussole: View {
     let r: [Jeu.Repere]
@@ -161,28 +208,81 @@ private struct Tactile: View {
 #endif
 private struct Besace: View {
     @ObservedObject var s: Session
+    /// Élément dont la fiche est affichée : celui que survole la souris, ou le dernier touché.
+    @State private var vu: Int?
     var body: some View {
-        let p = s.jeu.partie, c = p.contenu
-        ViewThatFits(in: .horizontal) { HStack(alignment: .top, spacing: 30) { gauche(p, c).frame(width: 330); droite(p).frame(width: 420) }; VStack(alignment: .leading, spacing: 20) { gauche(p, c); droite(p) } }
-    }
-    private func gauche(_ p: Partie, _ c: [Int]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack { Text("Besace").font(titreP(28)); Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }; Text(c.isEmpty ? "Ta besace est vide. Creuse quelques blocs pour la remplir." : "Choisis une matière pour la placer dans la perle \(p.choix + 1) de ta ceinture.").font(texteP(15)).fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 52))], spacing: 10) { ForEach(c, id: \.self) { b in Button { s.equipe(b) } label: { Perle(s: s, id: b, n: p.nb(b), choisie: p.ceinture.contains(b)) }.buttonStyle(.plain).help(nomDe(b)) } }
+        let p = s.jeu.partie, c = p.contenu, id = vu ?? (p.actif != 0 ? p.actif : c.first)
+        HStack { Text("Besace").font(titreP(28)); Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 24) { contenu(p, c).frame(width: 290); fiche(p, id).frame(width: 290); atelier(p).frame(width: 400) }
+            VStack(alignment: .leading, spacing: 20) { contenu(p, c); fiche(p, id); atelier(p) }
         }
     }
-    private func droite(_ p: Partie) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Façonner").font(titreP(28))
+    private func survol(_ id: Int) -> some ViewModifier { Survol(vu: $vu, id: id) }
+    private func rayon(_ titre: String, _ ids: [Int], _ p: Partie) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(titre).font(texteP(13, gras: true)).foregroundStyle(abricot)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 50))], spacing: 8) { ForEach(ids, id: \.self) { b in
+                Button { vu = b; s.equipe(b) } label: { Perle(s: s, id: b, n: p.nb(b), choisie: p.ceinture.contains(b)) }.buttonStyle(.plain).modifier(survol(b))
+            } }
+        }
+    }
+    private func contenu(_ p: Partie, _ c: [Int]) -> some View {
+        let armes = c.filter { OBJETS[$0].map { ![.fruit, .plan].contains($0.genre) } ?? false }, objets = c.filter { OBJETS[$0].map { [.fruit, .plan].contains($0.genre) } ?? false }, matieres = c.filter { OBJETS[$0] == nil }
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(c.isEmpty ? "Ta besace est vide. Creuse quelques blocs pour la remplir." : "Passe sur un élément pour lire sa fiche. Clique pour le placer dans la perle \(p.choix + 1) de ta ceinture.").font(texteP(14)).fixedSize(horizontal: false, vertical: true)
+            if !armes.isEmpty { rayon("Outils et armes", armes, p) }
+            if !objets.isEmpty { rayon("Vivres et plans", objets, p) }
+            if !matieres.isEmpty { rayon("Matières", matieres, p) }
+        }
+    }
+    @ViewBuilder private func fiche(_ p: Partie, _ id: Int?) -> some View {
+        if let id, id != 0 {
+            let f = Coeur.fiche(id), o = OBJETS[id], m = o == nil ? MATIERES[id] : nil, r = recette(id), u = usages(id)
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 12) { Perle(s: s, id: id, n: p.nb(id), taille: 62); VStack(alignment: .leading, spacing: 2) { Text(nomDe(id)).font(titreP(21)); Text(f.genre).font(texteP(13, gras: true)).foregroundStyle(abricot) } }
+                Text(f.role).font(texteP(15)).fixedSize(horizontal: false, vertical: true)
+                if let o, [.lame, .pique, .maillet, .harpe, .fronde].contains(o.genre) {
+                    mesure("Force", o.force / 30, "\(Int(o.force))")
+                    if o.portee < 10 { mesure("Allonge", o.portee / 6, String(format: "%.1f m", o.portee)) }
+                    mesure("Cadence", min(1, 0.36 / o.cadence), String(format: "%.1f par seconde", 1 / o.cadence))
+                }
+                if let o, o.genre == .diapason { mesure("Vitesse de creusage", o.vitesse / 5, "× \(String(format: "%.1f", o.vitesse))") }
+                if let m {
+                    if m.durete.isFinite { mesure("Dureté", min(1, m.durete / 2.4), String(format: "%.1f s à mains nues", m.durete * (m.son == .pierre ? 1.6 : 1))) }
+                    if m.lueur > 0 { mesure("Lumière", Double(m.lueur) / 10, "\(m.lueur) sur 10") }
+                    if m.palier > 0 { ligne("Outil requis", m.palier == 1 ? "Diapason de roche" : "Diapason de cuivre") }
+                }
+                ligne("Où le trouver", f.origine)
+                if let r { ligne("Se façonne avec", r.cout.map { "\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: ", ")) }
+                if !u.isEmpty { ligne("Sert à façonner", u.map { nomDe($0) }.joined(separator: ", ")) }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(creme.opacity(0.08), in: Galet(r: 18))
+        }
+    }
+    private func ligne(_ t: String, _ d: String) -> some View { VStack(alignment: .leading, spacing: 1) { Text(t).font(texteP(12, gras: true)).foregroundStyle(menthe); Text(d).font(texteP(14)).fixedSize(horizontal: false, vertical: true) } }
+    private func mesure(_ t: String, _ k: Double, _ v: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack { Text(t).font(texteP(12, gras: true)).foregroundStyle(menthe); Spacer(); Text(v).font(texteP(12)) }
+            Capsule().fill(creme.opacity(0.16)).frame(height: 5).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(abricot).frame(width: g.size.width * min(1, max(0.04, k))) } }
+        }.accessibilityElement(children: .ignore).accessibilityLabel("\(t) : \(v)")
+    }
+    private func atelier(_ p: Partie) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Façonner").font(titreP(22))
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) { ForEach(RECETTES) { r in let ok = !p.libre && p.possible(r)
-                Button { s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(r.cout.map { "\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: " + ")).font(texteP(12)).opacity(0.8) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).allowsHitTesting(ok).accessibilityHint(ok ? "" : "Il manque des matières") } }
+                Button { vu = r.sortie; s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(r.cout.map { "\(min(p.nb($0.0), 99))/\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: " · ")).font(texteP(12)).opacity(0.85) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).modifier(survol(r.sortie)).accessibilityHint(ok ? "" : "Il manque des matières") } }
         }
     }
+}
+/// Affiche la fiche de l'élément survolé (souris) ; au doigt, c'est le toucher qui la choisit.
+private struct Survol: ViewModifier {
+    @Binding var vu: Int?; let id: Int
+    func body(content: Content) -> some View { content.onHover { if $0 { vu = id } } }
 }
 private struct Pause: View {
     @ObservedObject var s: Session
     #if os(macOS)
-    private let aide = [("Z Q S D ou W A S D", "se déplacer"), ("Espace", "sauter, planer en restant appuyé, remonter dans l’eau"), ("Maj", "courir"), ("Clic gauche", "frapper, ou creuser en restant appuyé"), ("Clic droit ou R", "poser, parer ou utiliser l’objet"), ("Harpe", "maintenir le clic gauche pour tendre, relâcher pour tirer"), ("F", "raviver un phare, saluer une créature, dormir"), ("E", "besace et façonnage"), ("1 à 7, molette", "choisir une perle"), ("H", "rentrer au dernier phare"), ("F3", "mesures techniques")]
+    private let aide = [("Z Q S D ou W A S D", "se déplacer"), ("Espace", "sauter, planer en restant appuyé, remonter dans l’eau"), ("Maj", "courir"), ("Clic gauche", "frapper, ou creuser en restant appuyé"), ("Clic droit ou R", "poser, parer ou utiliser l’objet"), ("Harpe", "maintenir le clic gauche pour tendre, relâcher pour tirer"), ("F", "raviver un phare, saluer une créature, dormir"), ("E", "besace et façonnage"), ("1 à 7, molette", "choisir une perle"), ("H", "rentrer au dernier phare"), ("M, K", "afficher ou masquer la carte, le rappel des touches"), ("F3", "mesures techniques")]
     #else
     private let aide = [("Pouce gauche", "se déplacer, pousser à fond pour courir"), ("Pouce droit", "regarder"), ("Toucher bref", "poser ou utiliser l’objet"), ("Toucher maintenu", "frapper ou creuser ; avec la harpe, tendre puis relâcher"), ("Flèche", "sauter, planer en restant appuyé")]
     #endif
@@ -201,7 +301,41 @@ private struct PageReglages: View {
         Text("Réglages").font(titreP(30))
         ligne("Distance de vue", Binding(get: { Double(s.reglages.portee) }, set: { s.reglages.portee = Int($0) }), 4...14, 1); ligne("Netteté de l’image", $s.reglages.nettete, 0.5...1, 0.1); ligne("Sensibilité du regard", $s.reglages.sensibilite, 0.3...2.5, 0.1)
         ligne("Volume général", $s.reglages.volume, 0...1, 0.05); ligne("Musique", $s.reglages.musique, 0...1, 0.05)
-        Group { Toggle("Halo lumineux et rayons", isOn: $s.reglages.halo); Toggle("Ombres portées", isOn: $s.reglages.ombres); Toggle("Mesures techniques", isOn: $s.reglages.mesures) }.font(texteP(15)).tint(abricot)
+        Group { Toggle("Halo lumineux et rayons", isOn: $s.reglages.halo); Toggle("Ombres portées", isOn: $s.reglages.ombres); Toggle("Mini-carte", isOn: $s.reglages.carte); Toggle("Rappel des touches", isOn: $s.reglages.touches); Toggle("Mesures techniques", isOn: $s.reglages.mesures) }.font(texteP(15)).tint(abricot)
+        #if os(macOS)
+        BlocMaj(m: s.maj)
+        Button("Ouvrir le journal de fonctionnement") { Journal.attends(); NSWorkspace.shared.open(Journal.fichier) }.buttonStyle(Bouton(fort: false))
+        #else
+        ShareLink("Envoyer le journal de fonctionnement", item: Journal.fichier).buttonStyle(Bouton(fort: false))
+        #endif
         Button("Retour") { s.ecran = retour }.buttonStyle(Bouton())
     }
 }
+#if os(macOS)
+/// Sur l'écran titre : cherche une fois au lancement, et signale une nouvelle version.
+private struct Avis: View {
+    @ObservedObject var m: MiseAJour; let ouvre: () -> Void
+    var body: some View {
+        Group { if case let .disponible(nom) = m.etat { Button("Mise à jour disponible : \(nom)", action: ouvre).buttonStyle(Bouton(fort: false)) } else { Text("Version \(MiseAJour.version)").font(texteP(12)).opacity(0.7) } }
+            .task { if m.etat == .repos { await m.cherche(); if case .echec = m.etat { m.etat = .repos } } }
+    }
+}
+/// Version installée et bouton de mise à jour.
+private struct BlocMaj: View {
+    @ObservedObject var m: MiseAJour
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text("Version \(MiseAJour.version)").font(texteP(14, gras: true)).foregroundStyle(abricot)
+            switch m.etat {
+            case .repos: Button("Chercher une mise à jour") { Task { await m.cherche() } }.buttonStyle(Bouton(fort: false))
+            case .cherche: Text("Recherche en cours…").font(texteP(14))
+            case .aJour: Text("Tu as la dernière version.").font(texteP(14))
+            case let .disponible(nom): Text("Nouvelle version : \(nom). Tes mondes sont conservés.").font(texteP(14)).fixedSize(horizontal: false, vertical: true); Button("Installer la mise à jour") { Task { await m.installe() } }.buttonStyle(Bouton())
+            case .telecharge: Text("Téléchargement et vérification…").font(texteP(14))
+            case .prete: Text("Mise à jour installée.").font(texteP(14)); Button("Relancer Voilebrume") { m.relance() }.buttonStyle(Bouton())
+            case let .echec(t): Text(t).font(texteP(14)).fixedSize(horizontal: false, vertical: true); Button("Réessayer") { Task { await m.cherche() } }.buttonStyle(Bouton(fort: false))
+            }
+        }
+    }
+}
+#endif

@@ -3,19 +3,24 @@ import GameController
 import CoreHaptics
 import SwiftUI
 
-struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0.6, sensibilite = 1.0, halo = true, ombres = true, nettete = 1.0, mesures = false }
+struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0.6, sensibilite = 1.0, carte = true, touches = true, halo = true, ombres = true, nettete = 1.0, mesures = false }
 
 /// État de l'application : relie le jeu, le rendu, le son et l'interface.
 @MainActor final class Session: ObservableObject {
     enum Ecran: Equatable { case titre, creation, chargement(Double), jeu, sac, pause, reglages(Bool), panne(String) }
     struct Annonce: Equatable { let id = UUID(), titre: String, detail: String }
     /// Copie légère de ce que l'interface affiche, rafraîchie quinze fois par seconde.
-    struct Tableau: Equatable { var flamme = 100, eclats = 0, objectif = "", invite = "", progres = 0.0, ceinture = [Int](), nombres = [Int](), choix = 0, libre = false, reperes = [String](), sousEau = false, mesures = "" }
+    struct Tableau: Equatable { var flamme = 100, eclats = 0, objectif = "", invite = "", progres = 0.0, ceinture = [Int](), nombres = [Int](), choix = 0, libre = false, reperes = [String](), sousEau = false, mesures = "", px = 0.0, pz = 0.0, lacet = 0.0, lieu = "", actif = "" }
 
     @Published var ecran = Ecran.titre { didSet { if ecran != oldValue { entrees = Entrees(); touches.removeAll(); capture?(ecran == .jeu) } } }
+    @Published var carte: CGImage?; private(set) var carteCentre = (x: 0, z: 0); private var carteEnCours = false, carteFaite = (x: 1e9, z: 1e9)
     @Published var tableau = Tableau(); @Published var annonce: Annonce?; @Published var parties: [Partie] = []; @Published var reperes: [Jeu.Repere] = []
     @Published var reglages = Reglages() { didSet { applique(); if let d = try? JSONEncoder().encode(reglages) { UserDefaults.standard.set(d, forKey: "reglages") } } }
     private(set) var jeu: Jeu!, moteur: Moteur?
+    #if os(macOS)
+    let maj = MiseAJour()
+    #endif
+    private var debutCharge = 0.0, ipsMin = 999.0, ipsSomme = 0.0, ipsN = 0, dernierBilan = 0.0
     let son = HautParleur(); private let coffre = try? Coffre()
     /// Commandes venues du clavier ou de l'écran ; la manette s'y ajoute à chaque image.
     var entrees = Entrees(), touches = Set<UInt16>(), stick = CGSize.zero, capture: ((Bool) -> Void)?
@@ -31,14 +36,15 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
     private func decor() { var p = Partie(nom: "", graine: 20260, mode: .voyage, hostile: false); p.heure = 0.1; jeu = Jeu(p, demo: true); applique() }
 
     // MARK: écrans
-    func lance(_ p: Partie) { son.reveille(); son.un(.ui); jeu = Jeu(p); applique(); ecran = .chargement(0) }
+    func lance(_ p: Partie) { debutCharge = CACurrentMediaTime(); Journal.note("Monde ouvert : mode \(p.mode.rawValue), menaces \(p.hostile ? "oui" : "non"), graine \(p.graine), \(p.phares.count) phare(s), \(Int(p.temps / 60)) min de jeu"); carte = nil; carteFaite = (1e9, 1e9); son.reveille(); son.un(.ui); jeu = Jeu(p); applique(); ecran = .chargement(0) }
     func joue() { son.un(.ui); ecran = .jeu }
     func pause() { if ecran == .jeu || ecran == .sac { sauve(); ecran = .pause } }
-    func quitte() { sauve(); parties = coffre?.liste() ?? []; decor(); annonce = nil; ecran = .titre }
+    func quitte() { sauve(); Journal.note("Retour au titre"); parties = coffre?.liste() ?? []; decor(); annonce = nil; ecran = .titre }
     func efface(_ p: Partie) { try? coffre?.efface(p.id); parties.removeAll { $0.id == p.id } }
     func sauve() {
         guard !jeu.demo, jeu.partie.temps > 0 else { return }
-        do { guard let coffre else { throw CocoaError(.fileNoSuchFile) }; try coffre.garde(jeu.instantane()) } catch { annonce = Annonce(titre: "Sauvegarde impossible", detail: error.localizedDescription) }
+        do { guard let coffre else { throw CocoaError(.fileNoSuchFile) }; try coffre.garde(jeu.instantane()) } catch {
+            Journal.note("ERREUR sauvegarde : \(error.localizedDescription)") annonce = Annonce(titre: "Sauvegarde impossible", detail: error.localizedDescription) }
     }
     func choisis(_ i: Int) { guard ecran == .jeu else { return }; jeu.partie.choix = ((i % 7) + 7) % 7; son.un(.ui); let b = jeu.partie.actif; if b > 0 { dit(nomDe(b), OBJETS[b]?.aide ?? "") }; rafraichit() }
     func equipe(_ b: Int) { jeu.partie.equipe(b); son.un(.ui); rafraichit(); objectWillChange.send() }
@@ -54,9 +60,12 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
     func image(_ maintenant: Double) -> Vue {
         let reel = max(0.0005, maintenant - precedent), dt = min(0.05, reel); precedent = maintenant; ips += (1 / reel - ips) * 0.05
         manette(dt)
+        // Bilan de fluidité toutes les trente secondes de jeu.
+        if ecran == .jeu { ipsMin = min(ipsMin, 1 / reel); ipsSomme += 1 / reel; ipsN += 1
+            if maintenant - dernierBilan > 30 { if ipsN > 60 { Journal.note(String(format: "Fluidité : %.0f images/s en moyenne, %.0f au plus bas, %d triangles", ipsSomme / Double(ipsN), ipsMin, moteur?.triangles ?? 0)) }; dernierBilan = maintenant; ipsMin = 999; ipsSomme = 0; ipsN = 0 } }
         switch ecran {
         case .chargement:
-            let a = jeu.monde.avancement(jeu.joueur.x, jeu.joueur.z, 2); if jeu.prepare() { ecran = .jeu; rafraichit() } else if ecran != .chargement(a) { ecran = .chargement(a) }
+            let a = jeu.monde.avancement(jeu.joueur.x, jeu.joueur.z, 2); if jeu.prepare() { ecran = .jeu; rafraichit(); Journal.note(String(format: "Monde prêt en %.1f s, distance de vue %d", CACurrentMediaTime() - debutCharge, reglages.portee)) } else if ecran != .chargement(a) { ecran = .chargement(a) }
         case .jeu:
             var e = entrees
             let k = { (a: UInt16, b: UInt16) in (self.touches.contains(a) || self.touches.contains(b)) ? 1.0 : 0 }
@@ -69,7 +78,7 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
             switch s {
             case let .son(q, f): son.un(q, f)
             case let .matiere(m, q): son.matiere(m, q)
-            case let .annonce(a, b): dit(a, b)
+            case let .annonce(a, b): dit(a, b); Journal.note("Annonce : \(a)")
             case .blessure: blessure = 1; vibre(1)
             case .voileBlanc: voile = 1
             case let .secousse(f): secousse = min(1, secousse + f); if f >= 0.25 { vibre(f) }
@@ -94,6 +103,12 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
         let p = jeu.partie; var t = Tableau(); t.flamme = max(0, Int(p.flamme.rounded(.up))); t.eclats = p.eclats; t.objectif = jeu.objectif; t.invite = jeu.invite; t.progres = jeu.progres
         t.ceinture = p.ceinture; t.nombres = p.ceinture.map { $0 == 0 ? 0 : p.nb($0) }; t.choix = p.choix; t.libre = p.libre
         if reglages.mesures { t.mesures = String(format: "%.0f images/s\n%d triangles\n%.1f  %.1f  %.1f\ngraine %d", ips, moteur?.triangles ?? 0, jeu.joueur.x, jeu.joueur.y, jeu.joueur.z, p.graine) }
+        let q = jeu.joueur, g = jeu.monde.gen, gx = Int(q.x.rounded(.down)), gz = Int(q.z.rounded(.down))
+        t.px = q.x; t.pz = q.z; t.lacet = jeu.lacet; t.lieu = "\(BIOMES[g.biome(gx, gz, g.haut(gx, gz))]) · altitude \(Int(q.y) - MER)"; t.actif = p.actif == 0 ? "" : nomDe(p.actif)
+        if ecran == .jeu, reglages.carte, !carteEnCours, hypot(q.x - carteFaite.x, q.z - carteFaite.z) > 4 { // redessinée hors du fil principal, tous les quatre pas
+            carteEnCours = true; carteFaite = (q.x, q.z)
+            Task.detached(priority: .utility) { let i = Carte.dessine(g, gx, gz); await MainActor.run { self.carte = i; self.carteCentre = (gx, gz); self.carteEnCours = false } }
+        }
         if t != tableau { tableau = t }; if ecran == .jeu { reperes = jeu.boussole }
     }
 
@@ -130,7 +145,7 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
         let n = 96, T = Textures.cote; var o = [UInt8](repeating: 255, count: n * n * 4)
         for y in 0..<n { for x in 0..<n { // petite sphère éclairée du haut
             let u = Double(x) / 95 * 2 - 1, v = Double(y) / 95 * 2 - 1, z = max(0, 1 - u * u - v * v).squareRoot(), l = 0.5 + 0.75 * max(0, -v * 0.6 + z * 0.6 - u * 0.35)
-            let s = (m * T * T + (Int((v * (1.35 - 0.35 * z) + 1.4) * 60) % T) * T + Int((u * (1.35 - 0.35 * z) + 1.4) * 60) % T) * 4, e = Double(px[s + 3]) / 255
+            let s = (m * T * T + (Int((v * (1.35 - 0.35 * z) + 1.4) * Double(T) * 0.234) % T) * T + Int((u * (1.35 - 0.35 * z) + 1.4) * Double(T) * 0.234) % T) * 4, e = Double(px[s + 3]) / 255
             for c in 0..<3 { o[(y * n + x) * 4 + c] = UInt8(min(255, Double(px[s + c]) * (l + e * 0.6) + pow(max(0, -v * 0.5 + z * 0.8 - u * 0.3), 24) * 70)) }
         } }
         let i = CGDataProvider(data: Data(o) as CFData).flatMap { CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }

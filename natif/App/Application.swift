@@ -10,9 +10,18 @@ import UniformTypeIdentifiers
     init() {
         for f in ["Bellota-Bold", "BellotaText-Regular", "BellotaText-Bold"] { if let u = Bundle.main.url(forResource: f, withExtension: "ttf") { CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil) } }
         let a = CommandLine.arguments
+        #if os(macOS)
+        if let i = a.firstIndex(of: "--essai-maj"), i + 2 < a.count { // contrôle automatique du remplacement sur place
+            do { try MiseAJour.remplace(zip: URL(fileURLWithPath: a[i + 1]), empreinte: a[i + 2], app: Bundle.main.bundleURL); print("ok     remplacement sur place"); exit(0) } catch { print("refus :", error.localizedDescription); exit(3) }
+        }
+        let systeme = ProcessInfo.processInfo.operatingSystemVersionString
+        Journal.note("Voilebrume \(MiseAJour.version) démarre sur macOS \(systeme), \(ProcessInfo.processInfo.activeProcessorCount) cœurs, \(ProcessInfo.processInfo.physicalMemory / 1_073_741_824) Go")
+        #else
+        Journal.note("Voilebrume démarre sur \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        #endif
         if let i = a.firstIndex(of: "--captures"), i + 1 < a.count { MainActor.assumeIsolated { Controle.lance(URL(fileURLWithPath: a[i + 1])) } }
         var m: Moteur?, e = ""
-        do { m = try Moteur(format: .bgra8Unorm_srgb) } catch { e = error.localizedDescription }
+        do { m = try Moteur(format: .bgra8Unorm_srgb); Journal.note("Moteur graphique prêt : \(m?.device.name ?? "?")") } catch { e = error.localizedDescription; Journal.note("ERREUR moteur graphique : \(e)") }
         moteur = m; panne = e
         _session = StateObject(wrappedValue: { let s = Session(); if let m { s.branche(m) }; return s }())
     }

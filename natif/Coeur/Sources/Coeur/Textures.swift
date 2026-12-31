@@ -11,7 +11,7 @@ private func onde(_ v: Double) -> Double { 0.5 + 0.5 * sin(v * .pi * 2) }
 
 /// Matières peintes par calcul sur des dalles de 4 × 4 blocs : couleur et émission, puis relief.
 public struct Textures: Sendable {
-    public static let cote = 256
+    public static let cote = 512
     /// RVBA par couche : couleur sRVB, émission dans l'alpha.
     public let couleur: [UInt8]
     /// Pente x, pente y, creux, brillance.
@@ -55,25 +55,50 @@ public struct Textures: Sendable {
         default: return (n(8) * 0.3 + n(24, 2) * 0.15 - 0.2, 0, 0.1)
         }
     }
+    /// Grain fin propre à chaque famille de matière : fissures de la pierre, fibres du bois, mottes, grains de sable.
+    private static func grain(_ m: Int, _ x: Double, _ y: Double) -> Double {
+        let q = MATIERES[m]; if q.transparent || q.lueur >= 6 || m == B.eau { return 0 }
+        func n(_ f: Int, _ s: Int) -> Double { bp(m * 131 + s, x * Double(f), y * Double(f), f) }
+        func crete(_ f: Int, _ s: Int) -> Double { 1 - abs(n(f, s) * 2 - 1) }
+        switch q.son {
+        case .pierre:
+            let f = crete(6, 21) * crete(13, 22), fissure = f > 0.84 ? -(f - 0.84) * 2.6 : 0
+            return fissure + (n(120, 23) - 0.5) * 0.1 + (n(48, 24) > 0.8 ? -0.07 : 0) + (n(200, 32) - 0.5) * 0.05
+        case .bois: return (bp(m * 131 + 25, x * 160, y * 10, 10) - 0.5) * 0.14 + (crete(5, 26) > 0.9 ? -0.12 : 0) + (n(180, 33) - 0.5) * 0.05
+        case .mou: return (n(140, 27) - 0.5) * 0.16 + (n(56, 28) - 0.5) * 0.12 + (crete(40, 34) > 0.93 ? 0.07 : 0)
+        case .sable: return (n(200, 29) - 0.5) * 0.14 + (n(170, 30) > 0.86 ? 0.08 : 0)
+        case .cristal: return (n(64, 31) - 0.5) * 0.04
+        }
+    }
     public init() {
         let N = Textures.cote, K = N * N
         nonisolated(unsafe) let c = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * NB), r = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * NB)
         c.initialize(repeating: 0, count: K * 4 * NB); r.initialize(repeating: 0, count: K * 4 * NB)
         DispatchQueue.concurrentPerform(iterations: NB) { m in
             if m == 0 { return }
-            var h = [Double](repeating: 0, count: K), b = h; let base = MATIERES[m].couleur
+            var h = [Double](repeating: 0, count: K), b = h, em = h; let q = MATIERES[m], base = q.couleur
             let R = Double((base >> 16) & 255), G = Double((base >> 8) & 255), Bl = Double(base & 255)
+            let naturel = !q.transparent && q.lueur < 6 && m != B.eau, pierre = m == B.feuilletee || m == B.basalte || m == B.socle
             for j in 0..<N { for i in 0..<N {
-                let (l, e, br) = Textures.motif(m, (Double(i) + 0.5) / Double(N), (Double(j) + 0.5) / Double(N)), o = (m * K + j * N + i) * 4
-                h[j * N + i] = l; b[j * N + i] = br
-                // Les clairs tirent vers le chaud, les sombres vers le froid.
-                let k = max(0.08, 1 + l * 1.1)
-                c[o] = UInt8(min(255, max(0, R * k * (1 + l * 0.1)))); c[o + 1] = UInt8(min(255, G * k)); c[o + 2] = UInt8(min(255, max(0, Bl * k * (1 - l * 0.16)))); c[o + 3] = UInt8(min(1, e) * 255)
+                let x = (Double(i) + 0.5) / Double(N), y = (Double(j) + 0.5) / Double(N), (l, e, br) = Textures.motif(m, x, y)
+                h[j * N + i] = l + Textures.grain(m, x, y); b[j * N + i] = br; em[j * N + i] = e
             } }
+            func a(_ x: Int, _ y: Int) -> Double { h[((y + N) % N) * N + (x + N) % N] }
             for j in 0..<N { for i in 0..<N {
-                func a(_ x: Int, _ y: Int) -> Double { h[((y + N) % N) * N + (x + N) % N] }
-                let o = (m * K + j * N + i) * 4, dx = (a(i + 1, j) - a(i - 1, j)) * 2.2, dy = (a(i, j + 1) - a(i, j - 1)) * 2.2
-                r[o] = UInt8(min(255, max(0, 128 - dx * 127))); r[o + 1] = UInt8(min(255, max(0, 128 - dy * 127))); r[o + 2] = UInt8(min(255, max(0, 200 + a(i, j) * 200))); r[o + 3] = UInt8(b[j * N + i] * 255)
+                let o = (m * K + j * N + i) * 4, l = a(i, j), x = Double(i) / Double(N), y = Double(j) / Double(N)
+                // Les creux s'assombrissent, comme une matière réelle retient l'ombre.
+                let autour = (a(i - 4, j) + a(i + 4, j) + a(i, j - 4) + a(i, j + 4) + a(i - 3, j - 3) + a(i + 3, j + 3) + a(i - 3, j + 3) + a(i + 3, j - 3)) / 8
+                let creux = naturel ? max(-0.22, min(0.1, (l - autour) * 1.3)) : 0
+                // Les clairs tirent vers le chaud, les sombres vers le froid ; de larges nuances cassent l'uniformité.
+                let k = max(0.08, 1 + l * 1.1) * (1 + creux), t1 = naturel ? bp(m * 53 + 5, x * 3, y * 3, 3) - 0.5 : 0, t2 = naturel ? bp(m * 53 + 6, x * 9, y * 9, 9) - 0.5 : 0
+                var rr = R * k * (1 + l * 0.1) * (1 + t1 * 0.14 + t2 * 0.08), gg = G * k * (1 + t2 * 0.08), bb = Bl * k * (1 - l * 0.16) * (1 - t1 * 0.14 + t2 * 0.08)
+                if pierre { // lichen par plaques sur la pierre nue
+                    let p = bp(m * 53 + 7, x * 5, y * 5, 5) * 0.7 + bp(m * 53 + 8, x * 40, y * 40, 40) * 0.3, f = max(0, min(1, (p - 0.6) * 6)) * 0.4
+                    rr += (118 * k - rr) * f; gg += (132 * k - gg) * f; bb += (88 * k - bb) * f
+                }
+                c[o] = UInt8(min(255, max(0, rr))); c[o + 1] = UInt8(min(255, max(0, gg))); c[o + 2] = UInt8(min(255, max(0, bb))); c[o + 3] = UInt8(min(1, em[j * N + i]) * 255)
+                let dx = (a(i + 1, j) - a(i - 1, j)) * 4.4, dy = (a(i, j + 1) - a(i, j - 1)) * 4.4
+                r[o] = UInt8(min(255, max(0, 128 - dx * 127))); r[o + 1] = UInt8(min(255, max(0, 128 - dy * 127))); r[o + 2] = UInt8(min(255, max(0, 200 + l * 200))); r[o + 3] = UInt8(min(1, max(0, b[j * N + i] + (naturel ? creux * -0.4 : 0))) * 255)
             } }
         }
         couleur = Array(UnsafeBufferPointer(start: c, count: K * 4 * NB)); relief = Array(UnsafeBufferPointer(start: r, count: K * 4 * NB))

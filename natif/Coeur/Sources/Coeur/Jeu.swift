@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Effet: Sendable { case saut, souffleur, atterrit, plonge, eclat, refus, facon, creature, brume, ui, elan, coup, blesse, pare, parfait, cloche, rafale, harpe, tend, alerte, crache, impact, mange, dissipe, phare }
+public enum Effet: Sendable { case saut, souffleur, atterrit, plonge, eclat, refus, facon, creature, brume, ui, elan, coup, blesse, pare, parfait, cloche, rafale, harpe, tend, ramasse, crepuscule, aube, alerte, crache, impact, mange, dissipe, phare }
 /// Ce que le jeu demande à l'interface et au son, vidé à chaque image.
 public enum Signal: Sendable {
     case son(Effet, Double), matiere(Son, String), annonce(String, String), blessure, voileBlanc, sauve, secousse(Double)
@@ -24,7 +24,7 @@ public final class Jeu {
     /// Ondes de choc au sol.
     public struct Halo: Sendable { public var p: V3, age = 0.0; public let r: Double, couleur: UInt32 }
     public private(set) var halos: [Halo] = []
-    private var arret = 0.0, abat: Double?, enchaine = 0, dernierCoup = -9.0, sens = 1.0, balaie = false, debutGarde = -9.0
+    private var arret = 0.0, abat: Double?, enchaine = 0, dernierCoup = -9.0, sens = 1.0, balaie = false, debutGarde = -9.0, tic = 0.0, faisaitNuit: Bool?
     private var geste = 1.0, dureeGeste = 0.3, creuse = (x: 0, y: -1, z: 0, p: 0.0), delaiPose = 0.0, recharge = 0.0, averti = 0.0, repit = 0.0, invul = 0.0, dernierPas = 0.0, biome = -1, dernierBiome = -99.0, depuisSauve = 0.0, demandePose = false
 
     /// Éclats de matière projetés quand un bloc se défait.
@@ -89,6 +89,13 @@ public final class Jeu {
         let h = monde.gen.haut(bas(q.x), bas(q.z)), b = monde.gen.biome(bas(q.x), bas(q.z), h)
         if q.auSol && b != biome && t > dernierBiome + 20 { if biome >= 0 { annonce(BIOMES[b]) }; biome = b; dernierBiome = t }
         invite = trouveInvite()
+        // Le soir prévient, l'aube rassure : la première nuit se prépare.
+        let nuit = clarte < 0.3
+        if let avant = faisaitNuit, avant != nuit {
+            if nuit { son(.crepuscule); annonce("La nuit tombe", partie.hostile && !partie.libre ? "Les menaces sortent. Pose des lanternes ou rentre à l’abri." : "Les lampillons s’allument.") }
+            else { son(.aube); annonce("L’aube se lève", partie.hostile && !partie.libre ? "Les échassiers se dissipent à la lumière." : "") }
+        }
+        faisaitNuit = nuit
         depuisSauve += dt; if depuisSauve > 20 { depuisSauve = 0; signaux.append(.sauve) }
     }
     /// Fait vivre le décor de l'écran titre.
@@ -121,11 +128,15 @@ public final class Jeu {
                 let d = partie.diapason
                 if d.palier < m.palier && !partie.libre {
                     if t > averti { averti = t + 4; son(.refus); annonce("Trop dur pour ton outil", "Il faut un \(m.palier == 1 ? "diapason de roche" : "diapason de cuivre") pour l’extraire.") }
-                } else { creuse.p += dt / (partie.libre ? min(0.12, m.durete) : m.durete * (m.son == .pierre && d.palier == 0 ? 1.6 : 1) / d.vitesse) }
+                } else {
+                    // Chaque coup d'outil s'entend et se voit : un geste, un bruit, quelques éclats.
+                    if t >= tic { tic = t + 0.24; frappeMain(0.24); signaux.append(.matiere(m.son, "pas")); eclabousse(V3(Double(v.x) + 0.5 + Double(v.n.0) * 0.55, Double(v.y) + 0.5 + Double(v.n.1) * 0.55, Double(v.z) + 0.5 + Double(v.n.2) * 0.55), v.b, 3) }
+                    creuse.p += dt / (partie.libre ? min(0.12, m.durete) : m.durete * (m.son == .pierre && d.palier == 0 ? 1.6 : 1) / d.vitesse)
+                }
                 progres = min(1, creuse.p)
                 if creuse.p >= 1 {
                     monde.creuse(v.x, v.y, v.z); signaux.append(.matiere(m.son, "casse")); eclabousse(V3(Double(v.x), Double(v.y), Double(v.z)) + 0.5, v.b)
-                    partie.ajoute(v.b); if v.b == B.voile && alea() < 0.22 { partie.ajoute(O.fruit); son(.mange) }
+                    partie.ajoute(v.b); son(.ramasse); if v.b == B.voile && alea() < 0.22 { partie.ajoute(O.fruit); son(.mange) }
                     if v.b == B.eclat { son(.eclat) }
                     creuse = (0, -1, 0, 0)
                 }
