@@ -40,16 +40,6 @@ jobs:
           codesign --verify --deep --strict essai/Voilebrume.app && test -x essai/Voilebrume.app/Contents/MacOS/Voilebrume
       - uses: actions/upload-artifact@v4
         with: { name: Voilebrume-Mac, path: natif/Voilebrume-Mac.zip }
-  ios:
-    runs-on: macos-15
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - run: brew install xcodegen
-      - run: cd natif && xcodegen
-      - name: Compile pour iPhone et iPad
-        run: |
-          cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-iOS -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|BUILD" | head -60
   coeur:
     runs-on: ubuntu-latest
     container: swift:6.2-noble

@@ -142,13 +142,20 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
     // MARK: icônes des matières, tirées des mêmes textures que le monde
     func icone(_ m: Int) -> CGImage? {
         if let i = icones[m] { return i }; guard let px = moteur?.icones else { return nil }
-        let n = 96, T = Textures.cote, ech = Double(Textures.cote) * 0.234; var o = [UInt8](repeating: 255, count: n * n * 4)
-        for y in 0..<n { for x in 0..<n { // petite sphère éclairée du haut
-            let u = Double(x) / 95 * 2 - 1, v = Double(y) / 95 * 2 - 1, z = max(0, 1 - u * u - v * v).squareRoot(), l = 0.5 + 0.75 * max(0, -v * 0.6 + z * 0.6 - u * 0.35)
-            let s = (m * T * T + (Int((v * (1.35 - 0.35 * z) + 1.4) * ech) % T) * T + Int((u * (1.35 - 0.35 * z) + 1.4) * ech) % T) * 4, e = Double(px[s + 3]) / 255
-            for c in 0..<3 { o[(y * n + x) * 4 + c] = UInt8(min(255, Double(px[s + c]) * (l + e * 0.6) + pow(max(0, -v * 0.5 + z * 0.8 - u * 0.3), 24) * 70)) }
+        let n = 96, T = Textures.cote; var o = [UInt8](repeating: 0, count: n * n * 4)
+        // Petit bloc vu de trois quarts : dessus et deux flancs, comme il apparaît posé dans le monde.
+        func point(_ face: Int, _ u: Double, _ v: Double, _ l: Double, _ k: Int) {
+            let s = ((Textures.couche(m, face) * T + min(T - 1, Int(v * Double(T)))) * T + min(T - 1, Int(u * Double(T)))) * 4, e = Double(px[s + 3]) / 255
+            for c in 0..<3 { o[k + c] = UInt8(min(255, Double(px[s + c]) * (l + e * 0.5))) }; o[k + 3] = 255
+        }
+        for y in 0..<n { for x in 0..<n {
+            let fx = Double(x) + 0.5, fy = Double(y) + 0.5, k = (y * n + x) * 4
+            let a = (fx - 48) / 42, b = (fy - 27) / 21, u = (a + b + 1) / 2, v = (b - a + 1) / 2
+            if u >= 0, u < 1, v >= 0, v < 1 { point(Textures.dessus, u, v, 1.08, k); continue }
+            if fx < 48 { let u = (fx - 6) / 42, w = (fy - (27 + 21 * u)) / 42; if u >= 0, w >= 0, w < 1 { point(Textures.flanc, u, 1 - w, 0.86, k) } }
+            else { let u = (fx - 48) / 42, w = (fy - (48 - 21 * u)) / 42; if u < 1, w >= 0, w < 1 { point(Textures.flanc, u, 1 - w, 0.66, k) } }
         } }
-        let i = CGDataProvider(data: Data(o) as CFData).flatMap { CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent) }
+        let i = CGDataProvider(data: Data(o) as CFData).flatMap { CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: n * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: $0, decode: nil, shouldInterpolate: false, intent: .defaultIntent) }
         icones[m] = i; return i
     }
 }

@@ -109,7 +109,18 @@ final class CoeurTests: XCTestCase {
         for _ in 0..<180 { s.rend(&g, &d, 512); for v in g + d { XCTAssertTrue(v.isFinite); max = Swift.max(max, abs(v)); somme += abs(v) } }
         XCTAssertLessThanOrEqual(max, 1); XCTAssertGreaterThan(somme / 184320, 0.005)
         let x = Textures(), K = Textures.cote * Textures.cote * 4
-        XCTAssertEqual(x.couleur.count, K * NB)
-        for m in 1..<NB where m != B.eau && m != B.coeurVif { XCTAssertGreaterThan(Set(stride(from: m * K, to: (m + 1) * K, by: 4).map { x.couleur[$0] }).count, 3, MATIERES[m].nom) }
+        XCTAssertEqual(x.couleur.count, K * NB * Textures.faces)
+        func tons(_ c: Int) -> Int { Set(stride(from: c * K, to: (c + 1) * K, by: 4).map { Int(x.couleur[$0]) << 8 | Int(x.couleur[$0 + 1]) }).count }
+        for m in 1..<NB where m != B.eau { for f in 0..<Textures.faces { XCTAssertGreaterThan(tons(Textures.couche(m, f)), 1, MATIERES[m].nom) } }
+        // Le dessus, le flanc et le dessous d'un bloc couvert ou d'un tronc ne se confondent pas.
+        for m in [B.mousse, B.lilas, B.ruban, B.feuilletee] { XCTAssertNotEqual(Array(x.couleur[Textures.couche(m, 0) * K..<Textures.couche(m, 0) * K + K]), Array(x.couleur[Textures.couche(m, 1) * K..<Textures.couche(m, 1) * K + K]), MATIERES[m].nom) }
+        if let dir = ProcessInfo.processInfo.environment["VB_PLANCHE"] { // planche de contrôle : une ligne par face
+            let T = Textures.cote, W = T * (NB - 1), H = T * 3; var o = [UInt8](repeating: 0, count: W * H * 3)
+            for m in 1..<NB { for f in 0..<3 { for j in 0..<T { for i in 0..<T {
+                let s = (Textures.couche(m, f) * K / 4 + (T - 1 - j) * T + i) * 4, d = ((f * T + j) * W + (m - 1) * T + i) * 3
+                for c in 0..<3 { o[d + c] = x.couleur[s + c] }
+            } } } }
+            var data = Data("P6 \(W) \(H) 255\n".utf8); data.append(contentsOf: o); try? data.write(to: URL(fileURLWithPath: dir + "/planche.ppm"))
+        }
     }
 }

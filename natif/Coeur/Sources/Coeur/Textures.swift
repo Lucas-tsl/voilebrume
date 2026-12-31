@@ -7,101 +7,178 @@ private func bp(_ s: Int, _ x: Double, _ y: Double, _ per: Int) -> Double {
     let su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v)
     return mix(mix(h(xi, yi), h(xi + 1, yi), su), mix(h(xi, yi + 1), h(xi + 1, yi + 1), su), sv)
 }
-private func onde(_ v: Double) -> Double { 0.5 + 0.5 * sin(v * .pi * 2) }
 
-/// Matières peintes par calcul sur des dalles de 4 × 4 blocs : couleur et émission, puis relief.
+/// Un carreau de matière : couleur de base, ton (de -3 à 3), émission, brillance, creux.
+private struct Carreau {
+    var c: UInt32, t: Int, em = 0.0, br = 0.1, h = 0.0
+    init(_ c: UInt32, _ t: Int, em: Double = 0, br: Double = 0.1, h: Double = 0) { self.c = c; self.t = t; self.em = em; self.br = br; self.h = h }
+}
+
+/// Matières peintes par calcul, carreau par carreau : une grille de 16 carreaux par bloc, la même pour toutes,
+/// et trois dessins par matière (dessus, flanc, dessous) pour que chaque bloc se lise d'un coup d'œil.
 public struct Textures: Sendable {
-    public static let cote = 512
+    /// Carreaux par côté de bloc.
+    public static let grille = 16
+    /// Points par côté : chaque carreau est agrandi net, puis filtré seulement au loin.
+    public static let cote = 128
+    public static let faces = 3
+    public static let dessus = 0, flanc = 1, dessous = 2
+    public static func couche(_ m: Int, _ face: Int) -> Int { m * faces + face }
     /// RVBA par couche : couleur sRVB, émission dans l'alpha.
     public let couleur: [UInt8]
     /// Pente x, pente y, creux, brillance.
     public let relief: [UInt8]
 
-    /// Clarté, émission et brillance d'un point ; x et y vont de 0 à 1.
-    private static func motif(_ m: Int, _ x: Double, _ y: Double) -> (Double, Double, Double) {
-        func n(_ f: Int, _ s: Int = 1) -> Double { bp(m * 97 + s, x * Double(f), y * Double(f), f) }
-        let u = (x * 4).truncatingRemainder(dividingBy: 1) - 0.5, v = (y * 4).truncatingRemainder(dividingBy: 1) - 0.5, d = hypot(u, v)
+    /// Le carreau (x, y) de la matière m ; y monte avec la hauteur du bloc sur les flancs.
+    private static func carreau(_ m: Int, _ face: Int, _ x: Int, _ y: Int) -> Carreau {
+        let G = grille, base = MATIERES[m].couleur
+        func al(_ s: Int, _ a: Int, _ b: Int) -> Double { hash(m * 131 + s, ((a % G) + G) % G, ((b % G) + G) % G) }
+        func nb(_ f: Int, _ s: Int) -> Double { bp(m * 97 + s, (Double(x) + 0.5) / Double(G) * Double(f), (Double(y) + 0.5) / Double(G) * Double(f), f) }
+        func paliers(_ v: Double, _ a: Double, _ b: Double) -> Int { v < a ? -1 : v > b ? 1 : 0 }
+        let a = al(2, x, y), bord = x == 0 || y == 0 || x == G - 1 || y == G - 1
+        let dx = Double(x) - 7.5, dy = Double(y) - 7.5, rayon = hypot(dx, dy), carre = max(abs(dx), abs(dy))
+
+        func terre(_ c: UInt32 = MATIERES[B.terreau].couleur) -> Carreau {
+            var t = paliers(bp(B.terreau * 97 + 1, (Double(x) + 0.5) / 16 * 3, (Double(y) + 0.5) / 16 * 3, 3), 0.36, 0.66)
+            let p = hash(B.terreau * 131 + 2, x, y); if p > 0.93 { t = 2 } else if p < 0.08 { t = -2 }
+            return Carreau(c, t, br: 0.05, h: p > 0.93 ? 0.5 : 0)
+        }
+        func herbe(_ fleur: Bool) -> Carreau {
+            var t = paliers(nb(3, 1), 0.36, 0.64)
+            if a > 0.9 { t = fleur ? 3 : 2 } else if a < 0.1 { t = -2 }
+            return Carreau(base, t, br: 0.05, h: a > 0.9 ? 0.6 : 0)
+        }
+        /// Couverture posée sur la terre : une frange irrégulière descend sur le flanc.
+        func couvert(_ fleur: Bool) -> Carreau {
+            if face == dessus { return herbe(fleur) }; if face == dessous { return terre() }
+            let d = G - 1 - y, f = 3 + Int(al(3, x, 0) * 3.2)
+            if d < f { var c = herbe(fleur); if d == f - 1 { c.t = min(c.t, 0) - 1 }; c.h += 0.5; return c }
+            var c = terre(); if d == f { c.t = min(c.t, -1) }; return c
+        }
+        /// Cellules de roche : des plaques unies séparées par des joints sombres.
+        func plaques(_ f: Int, _ s: Int, _ c: UInt32, joint: Int = -2, br: Double = 0.16) -> Carreau {
+            // Cellules autour de germes posés sur une trame de 4 carreaux : des pavés irréguliers qui se raccordent d'un bloc à l'autre.
+            func q(_ i: Int, _ j: Int) -> Int {
+                var mieux = 1e9, id = 0; let gi = Int((Double(i) / 4).rounded(.down)), gj = Int((Double(j) / 4).rounded(.down))
+                for b in gj - 1...gj + 1 { for a in gi - 1...gi + 1 {
+                    let ka = ((a % 4) + 4) % 4, kb = ((b % 4) + 4) % 4
+                    let d = hypot(Double(a * 4) + 0.5 + hash(m * 97 + s, ka, kb) * 3 - Double(i), Double(b * 4) + 0.5 + hash(m * 97 + s + 1, ka, kb) * 3 - Double(j))
+                    if d < mieux { mieux = d; id = ka + kb * 4 }
+                } }
+                return id
+            }
+            _ = f
+            let k = q(x, y); if k != q(x + 1, y) || k != q(x, y + 1) { return Carreau(c, joint, br: br * 0.5, h: -1) }
+            return Carreau(c, Int(hash(m * 97 + s + 2, k, 0) * 3) - 1 + (a > 0.93 ? 1 : 0), br: br)
+        }
+        /// Veines de minerai dans une roche hôte.
+        func minerai(_ hote: Carreau, _ seuil: Double, em: Double) -> Carreau {
+            let v = nb(3, 5) * 0.75 + al(6, x / 2, y / 2) * 0.25
+            if v > seuil { return Carreau(base, v > seuil + 0.07 ? 3 : 1, em: em, br: 0.9, h: 0.8) }
+            if v > seuil - 0.05 { var c = hote; c.t = -2; c.h = -0.5; return c }
+            return hote
+        }
+
         switch m {
-        case B.mousse: return ((n(16) > 0.6 ? 0.1 : 0) + n(5) * 0.26 + n(32, 3) * 0.2 + n(90, 4) * 0.2 - 0.36, 0, 0.05)
-        case B.terreau: let c = n(22, 4); return (n(7) * 0.3 + (c > 0.72 ? 0.2 : 0) + n(64, 3) * 0.18 - 0.29, 0, 0.05)
-        case B.feuilletee: return (onde(y * 8 + n(4) * 1.6) * 0.16 + n(24, 2) * 0.2 + n(7, 5) * 0.14 + n(72, 6) * 0.14 - 0.32, 0, 0.16)
-        case B.basalte: return (pow(onde(x * 12 + n(4) * 0.7), 3) * 0.3 + n(16, 2) * 0.12 + n(80, 3) * 0.1 - 0.19, 0, 0.3)
-        case B.sel: return (abs(onde((x + y) * 5 + n(5) * 1.2) - 0.5) * 0.3 + n(24, 2) * 0.12 + n(80, 3) * 0.1 - 0.22, 0, 0.1)
-        case B.poudre: return (onde(y * 9 + x * 2 + n(3) * 1.5) * 0.11 + n(100, 2) * 0.16 - 0.13, 0, 0.12)
-        case B.corail: return ((abs(n(9) - 0.5) < 0.04 ? -0.2 : 0) + n(5, 2) * 0.22 + n(60, 3) * 0.14 - 0.14, 0, 0.1)
-        case B.lilas: return ((n(26) > 0.62 ? 0.24 : 0) + n(6, 2) * 0.3 + n(40, 4) * 0.16 - 0.32, 0, 0.05)
-        case B.ruban: return (onde(x * 12 + sin(y * .pi * 4) * 0.15 + n(3) * 0.5) * 0.2 + n(20, 3) * 0.16 + bp(m * 97 + 6, x * 64, y * 8, 8) * 0.2 - 0.27, 0, 0.12)
-        case B.voile, B.rousse: return ((n(14) > 0.56 ? 0.16 : 0) + (n(22, 5) < 0.36 ? -0.2 : 0) + n(5, 3) * 0.26 + n(34, 2) * 0.16 + n(80, 7) * 0.12 - 0.3, 0.02, 0.18)
-        case B.verre: return (n(4) * 0.2 - 0.05, 0.08, 0.9)
-        case B.ambre: return (n(6) * 0.4 + (n(30, 2) > 0.75 ? 0.2 : 0) - 0.24, 0.25 + n(6) * 0.75, 0.8)
-        case B.eclat: return (onde((x + y * 2) * 8) * 0.25, 0.65 + n(8) * 0.35, 0.9)
-        case B.souffleur: let o = onde(d * 4); return (o * 0.2 - 0.1, o * 0.7, 0.4)
+        case B.mousse: return couvert(false)
+        case B.lilas: return couvert(true)
+        case B.terreau: return terre(base)
+        case B.feuilletee:
+            if face != flanc { return plaques(3, 3, base) }
+            // Strates horizontales, joints décalés d'une strate à l'autre.
+            let hauteurs = [3, 2, 4, 3, 4]; var bas = 0, rang = 0
+            for (i, hh) in hauteurs.enumerated() where y >= bas + hh { bas += hh; rang = i + 1 }
+            let lit = y == bas, pas = 5 + rang % 3, joint = (x + rang * 3) % pas == 0 && rang % 2 == 0
+            if lit || joint { return Carreau(base, -2, br: 0.08, h: -1) }
+            return Carreau(base, Int(al(4, rang, 0) * 3) - 1 + (a > 0.92 ? 1 : a < 0.06 ? -1 : 0), br: 0.16)
+        case B.basalte:
+            if face != flanc { return plaques(4, 3, base, joint: -3, br: 0.3) }
+            // Orgues : colonnes verticales serrées.
+            let cols = [0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 5, 5, 5], col = cols[x]
+            if x == 0 || cols[x - 1] != col { return Carreau(base, -3, br: 0.1, h: -1) }
+            return Carreau(base, Int(al(4, col, 0) * 3) - 1 + (al(5, col, y / 5) > 0.8 ? 1 : 0), br: 0.3)
+        case B.sel, B.corail:
+            // Argile : lits doux et rares fentes de retrait.
+            if face == flanc { let lit = (y + Int(nb(2, 3) * 3)) / 4 % 2; return Carreau(base, a < 0.05 ? -2 : lit == 0 ? 0 : 1, br: 0.1) }
+            return Carreau(base, a < 0.05 ? -2 : paliers(nb(2, 1), 0.4, 0.7), br: 0.1)
+        case B.poudre:
+            let ride = face == flanc ? 0 : ((x + y * 2 + Int(nb(2, 3) * 4)) % 8 < 2 ? -1 : 0)
+            return Carreau(base, a > 0.9 ? 1 : a < 0.07 ? -1 : ride, br: 0.12)
+        case B.neige: return Carreau(base, a > 0.93 ? 1 : nb(4, 1) < 0.3 ? -1 : 0, br: 0.35)
+        case B.ruban:
+            if face != flanc { // bout coupé : écorce autour, cernes au cœur
+                if carre > 6.4 { return Carreau(base, a > 0.5 ? -1 : -2, br: 0.08) }
+                return Carreau(0xc9a878, Int(rayon * 0.85) % 2 == 0 ? 1 : -1, br: 0.14, h: 0.4)
+            }
+            // Écorce : sillons verticaux, quelques gerçures.
+            let ton = Int(al(1, x, 0) * 3) - 1, fente = al(3, x, y / 4) < 0.14
+            return Carreau(base, fente ? -3 : ton + (al(4, x, y / 2) > 0.85 ? 1 : 0), br: 0.1, h: fente ? -1 : Double(ton) * 0.4)
+        case B.voile, B.rousse:
+            let n = nb(4, 1) * 0.7 + a * 0.3, t = n > 0.62 ? 2 : n > 0.5 ? 1 : n > 0.38 ? 0 : n > 0.3 ? -2 : -3
+            return Carreau(base, t, em: 0.02, br: 0.18, h: Double(t) * 0.4)
+        case B.verre:
+            if bord { return Carreau(base, 2, em: 0.08, br: 0.9, h: 0.5) }
+            let reflet = (x + y == 9 || x + y == 10) && x > 2 && x < 8
+            return Carreau(base, reflet ? 3 : 0, em: 0.08, br: 0.9)
+        case B.ambre: let n = nb(3, 1); return Carreau(base, a > 0.9 ? 3 : paliers(n, 0.38, 0.62), em: 0.3 + n * 0.6, br: 0.8)
+        case B.eclat: return Carreau(base, (x + y * 2) % 6 < 2 ? 2 : 0, em: 0.7 + a * 0.3, br: 0.9)
+        case B.souffleur: let o = Int(carre) % 3 == 0; return Carreau(base, o ? 1 : -1, em: o ? 0.7 : 0.1, br: 0.4)
         case B.tresse:
-            let a = onde(x * 16), b = onde(y * 16), c = (Int(x * 16) + Int(y * 16)) % 2
-            return ((c == 1 ? a : b) * 0.36 + bp(m * 97 + 2, x * (c == 1 ? 96 : 12), y * (c == 1 ? 12 : 96), 12) * 0.1 - 0.25, 0, 0.14)
-        case B.ondulee: let l = onde(y * 12 + sin(x * .pi * 8) * 0.3); return ((l < 0.12 ? -0.3 : l * 0.12) + n(16) * 0.08 + n(64, 2) * 0.1 - 0.1, 0, 0.12)
-        case B.lanterne: return ((d > 0.4 ? -0.3 : 0) + n(20) * 0.12, d < 0.38 ? 1 - d : 0.12, 0.6)
-        case B.vitrail: let k = abs(((x + y) * 8).truncatingRemainder(dividingBy: 1) - 0.5) + abs(((x - y + 2) * 8).truncatingRemainder(dividingBy: 1) - 0.5); return (k * 0.35 - 0.2, 0.25, 0.9)
-        case B.socle: return (onde(x * 4 + sin(y * 12.566) * 0.2) * 0.1 + n(20) * 0.08 + n(90, 2) * 0.08 - 0.14, 0, 0.3)
-        case B.coeur: return (n(8) * 0.3 - 0.1, n(8) > 0.7 ? 0.25 : 0, 0.8)
-        case B.coeurVif: return (0.05, 0.8 + n(8) * 0.2, 0.9)
-        case B.poli: let q = max(abs(u), abs(v)); return ((q > 0.36 && q < 0.4 ? 0.2 : 0) + n(12) * 0.07 - 0.04, 0, 0.7)
-        case B.cuivre: let k = onde(hypot(n(4), n(4, 7)) * 7 + x * 2 + y); return (k > 0.7 ? 0.45 : -0.2 + n(16) * 0.2, k > 0.7 ? 0.24 : 0, k > 0.7 ? 0.9 : 0.2)
-        case B.etoilite: let a = atan2(v, u), e = d < 0.2 + 0.17 * cos(a * 6); return ((e ? 0.15 : -0.3) + n(12) * 0.1, e ? 0.45 : 0, e ? 0.9 : 0.4)
-        case B.rideau: return (onde(x * 12 + n(3)) * 0.12 - 0.04, 0.2, 0.3)
-        case B.nid: let a = atan2(v, u); return (onde(d * 7 + a / 6.283) * 0.4 + n(48) * 0.12 - 0.3, 0, 0.08)
-        case B.eau: return (0, 0, 1)
-        case B.neige: return (n(8) * 0.06 + n(100, 2) * 0.07 - 0.09, 0, 0.35)
-        default: return (n(8) * 0.3 + n(24, 2) * 0.15 - 0.2, 0, 0.1)
+            // Brins croisés : chaque maille de 4 carreaux alterne le sens du brin.
+            let cx = x / 4, cy = y / 4, horiz = (cx + cy) % 2 == 0, k = horiz ? y % 4 : x % 4
+            return Carreau(base, k == 0 ? -2 : k == 3 ? -1 : k == 1 ? 1 : 0, br: 0.14, h: k == 0 ? -1 : 0.3)
+        case B.ondulee:
+            // Briques : joints creux, rangs décalés d'une demi-brique.
+            let rang = y / 4, dec = rang % 2 == 0 ? 0 : 4
+            if y % 4 == 0 || (x + dec) % 8 == 0 { return Carreau(0xd8c4ae, -2, br: 0.05, h: -1) }
+            return Carreau(base, Int(al(4, (x + dec) / 8, rang) * 3) - 1 + (a > 0.92 ? 1 : 0), br: 0.12)
+        case B.lanterne:
+            if carre > 5.6 || x == 7 || x == 8 || y == 7 || y == 8 { return Carreau(0x6b5a48, bord ? -2 : -1, br: 0.5, h: 0.6) }
+            return Carreau(base, 2, em: 1, br: 0.6)
+        case B.vitrail:
+            if (x + y) % 8 == 0 || (x - y + 16) % 8 == 0 { return Carreau(0x4a4458, -2, br: 0.6, h: 0.6) }
+            return Carreau(base, Int(al(4, (x + y) / 8, (x - y + 16) / 8) * 3) - 1, em: 0.25, br: 0.9)
+        case B.socle:
+            // Pierre de taille : grands blocs dressés, arêtes marquées.
+            if x == 0 || y == 0 { return Carreau(base, -2, br: 0.2, h: -1) }; if x == 1 || y == 1 { return Carreau(base, 1, br: 0.3) }
+            return Carreau(base, a < 0.07 ? -1 : paliers(nb(2, 1), 0.3, 0.8), br: 0.3)
+        case B.coeur: let o = abs(dx) + abs(dy); return Carreau(base, o < 4 ? 2 : Int(o) % 4 == 0 ? 1 : -1, em: o < 4 ? 0.25 : 0, br: 0.8)
+        case B.coeurVif: let o = abs(dx) + abs(dy); return Carreau(base, o < 4 ? 3 : Int(o) % 4 == 0 ? 2 : 0, em: 0.85 + a * 0.15, br: 0.9)
+        case B.poli:
+            if bord { return Carreau(base, -2, br: 0.5, h: -0.6) }
+            return Carreau(base, carre > 5.4 && carre < 6.6 ? 2 : a > 0.94 ? 1 : 0, br: 0.7)
+        case B.cuivre: return minerai(plaques(3, 3, MATIERES[B.feuilletee].couleur), 0.6, em: 0.24)
+        case B.etoilite: return minerai(plaques(4, 3, MATIERES[B.basalte].couleur, joint: -3, br: 0.3), 0.64, em: 0.45)
+        case B.rideau: return Carreau(base, x % 4 == 0 ? -1 : x % 4 == 2 ? 1 : 0, em: 0.2, br: 0.3)
+        case B.nid: let cerne = Int(rayon * 1.1) % 2 == 0; return Carreau(base, cerne ? 1 : a > 0.9 ? -2 : -1, br: 0.08, h: cerne ? 0.4 : -0.4)
+        case B.eau: return Carreau(base, 0, br: 1)
+        default: return Carreau(base, paliers(nb(3, 1), 0.36, 0.64))
         }
     }
-    /// Grain fin propre à chaque famille de matière : fissures de la pierre, fibres du bois, mottes, grains de sable.
-    private static func grain(_ m: Int, _ x: Double, _ y: Double) -> Double {
-        let q = MATIERES[m]; if q.transparent || q.lueur >= 6 || m == B.eau { return 0 }
-        func n(_ f: Int, _ s: Int) -> Double { bp(m * 131 + s, x * Double(f), y * Double(f), f) }
-        func crete(_ f: Int, _ s: Int) -> Double { 1 - abs(n(f, s) * 2 - 1) }
-        switch q.son {
-        case .pierre:
-            let f = crete(6, 21) * crete(13, 22), fissure = f > 0.84 ? -(f - 0.84) * 2.6 : 0
-            return fissure + (n(120, 23) - 0.5) * 0.1 + (n(48, 24) > 0.8 ? -0.07 : 0) + (n(200, 32) - 0.5) * 0.05
-        case .bois: return (bp(m * 131 + 25, x * 160, y * 10, 10) - 0.5) * 0.14 + (crete(5, 26) > 0.9 ? -0.12 : 0) + (n(180, 33) - 0.5) * 0.05
-        case .mou: return (n(140, 27) - 0.5) * 0.16 + (n(56, 28) - 0.5) * 0.12 + (crete(40, 34) > 0.93 ? 0.07 : 0)
-        case .sable: return (n(200, 29) - 0.5) * 0.14 + (n(170, 30) > 0.86 ? 0.08 : 0)
-        case .cristal: return (n(64, 31) - 0.5) * 0.04
-        }
-    }
+
     public init() {
-        let N = Textures.cote, K = N * N
-        nonisolated(unsafe) let c = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * NB), r = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * NB)
-        c.initialize(repeating: 0, count: K * 4 * NB); r.initialize(repeating: 0, count: K * 4 * NB)
-        DispatchQueue.concurrentPerform(iterations: NB) { m in
+        let N = Textures.cote, G = Textures.grille, E = N / G, K = N * N, C = NB * Textures.faces
+        nonisolated(unsafe) let c = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * C), r = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * C)
+        c.initialize(repeating: 0, count: K * 4 * C); r.initialize(repeating: 0, count: K * 4 * C)
+        DispatchQueue.concurrentPerform(iterations: C) { k in
+            let m = k / Textures.faces, face = k % Textures.faces
             if m == 0 { return }
-            var h = [Double](repeating: 0, count: K), b = h, em = h; let q = MATIERES[m], base = q.couleur
-            let R = Double((base >> 16) & 255), G = Double((base >> 8) & 255), Bl = Double(base & 255)
-            let naturel = !q.transparent && q.lueur < 6 && m != B.eau, pierre = m == B.feuilletee || m == B.basalte || m == B.socle
+            let grille = (0..<G * G).map { Textures.carreau(m, face, $0 % G, $0 / G) }
+            func ca(_ x: Int, _ y: Int) -> Carreau { grille[((y + G) % G) * G + (x + G) % G] }
+            func haut(_ x: Int, _ y: Int) -> Double { let q = ca(x, y); return Double(q.t) * 0.5 + q.h }
             for j in 0..<N { for i in 0..<N {
-                let x = (Double(i) + 0.5) / Double(N), y = (Double(j) + 0.5) / Double(N), (l, e, br) = Textures.motif(m, x, y)
-                h[j * N + i] = l + Textures.grain(m, x, y); b[j * N + i] = br; em[j * N + i] = e
-            } }
-            func a(_ x: Int, _ y: Int) -> Double { h[((y + N) % N) * N + (x + N) % N] }
-            for j in 0..<N { for i in 0..<N {
-                let o = (m * K + j * N + i) * 4, l = a(i, j), x = Double(i) / Double(N), y = Double(j) / Double(N)
-                // Les creux s'assombrissent, comme une matière réelle retient l'ombre.
-                let autour = (a(i - 4, j) + a(i + 4, j) + a(i, j - 4) + a(i, j + 4) + a(i - 3, j - 3) + a(i + 3, j + 3) + a(i - 3, j + 3) + a(i + 3, j - 3)) / 8
-                let creux = naturel ? max(-0.22, min(0.1, (l - autour) * 1.3)) : 0
-                // Les clairs tirent vers le chaud, les sombres vers le froid ; de larges nuances cassent l'uniformité.
-                let k = max(0.08, 1 + l * 1.1) * (1 + creux), t1 = naturel ? bp(m * 53 + 5, x * 3, y * 3, 3) - 0.5 : 0, t2 = naturel ? bp(m * 53 + 6, x * 9, y * 9, 9) - 0.5 : 0
-                var rr = R * k * (1 + l * 0.1) * (1 + t1 * 0.14 + t2 * 0.08), gg = G * k * (1 + t2 * 0.08), bb = Bl * k * (1 - l * 0.16) * (1 - t1 * 0.14 + t2 * 0.08)
-                if pierre { // lichen par plaques sur la pierre nue
-                    let p = bp(m * 53 + 7, x * 5, y * 5, 5) * 0.7 + bp(m * 53 + 8, x * 40, y * 40, 40) * 0.3, f = max(0, min(1, (p - 0.6) * 6)) * 0.4
-                    rr += (118 * k - rr) * f; gg += (132 * k - gg) * f; bb += (88 * k - bb) * f
-                }
-                c[o] = UInt8(min(255, max(0, rr))); c[o + 1] = UInt8(min(255, max(0, gg))); c[o + 2] = UInt8(min(255, max(0, bb))); c[o + 3] = UInt8(min(1, em[j * N + i]) * 255)
-                let dx = (a(i + 1, j) - a(i - 1, j)) * 4.4, dy = (a(i, j + 1) - a(i, j - 1)) * 4.4
-                r[o] = UInt8(min(255, max(0, 128 - dx * 127))); r[o + 1] = UInt8(min(255, max(0, 128 - dy * 127))); r[o + 2] = UInt8(min(255, max(0, 200 + l * 200))); r[o + 3] = UInt8(min(1, max(0, b[j * N + i] + (naturel ? creux * -0.4 : 0))) * 255)
+                let o = (k * K + j * N + i) * 4, x = i / E, y = j / E, q = ca(x, y), t = Double(q.t)
+                // Les clairs tirent vers le chaud, les sombres vers le froid : la matière garde du relief sans bruit.
+                let R = Double((q.c >> 16) & 255), Gv = Double((q.c >> 8) & 255), Bl = Double(q.c & 255), f = max(0.2, 1 + t * 0.085)
+                c[o] = UInt8(min(255, R * f * (1 + t * 0.014))); c[o + 1] = UInt8(min(255, Gv * f)); c[o + 2] = UInt8(min(255, Bl * f * (1 - t * 0.022))); c[o + 3] = UInt8(min(1, q.em) * 255)
+                // Un fin biseau au bord de chaque carreau : la lumière accroche les marches entre deux tons.
+                let u = i % E, v = j % E
+                let px = u == 0 ? haut(x, y) - haut(x - 1, y) : u == E - 1 ? haut(x + 1, y) - haut(x, y) : 0
+                let py = v == 0 ? haut(x, y) - haut(x, y - 1) : v == E - 1 ? haut(x, y + 1) - haut(x, y) : 0
+                r[o] = UInt8(min(255, max(0, 128 - px * 46))); r[o + 1] = UInt8(min(255, max(0, 128 - py * 46))); r[o + 2] = 200; r[o + 3] = UInt8(min(1, max(0, q.br)) * 255)
             } }
         }
-        couleur = Array(UnsafeBufferPointer(start: c, count: K * 4 * NB)); relief = Array(UnsafeBufferPointer(start: r, count: K * 4 * NB))
+        couleur = Array(UnsafeBufferPointer(start: c, count: K * 4 * C)); relief = Array(UnsafeBufferPointer(start: r, count: K * 4 * C))
         c.deallocate(); r.deallocate()
     }
 }

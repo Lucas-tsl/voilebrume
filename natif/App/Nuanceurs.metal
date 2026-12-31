@@ -98,22 +98,24 @@ vertex VB blocMainV(uint id [[vertex_id]], const device uchar4 *v [[buffer(0)]],
     return o;
 }
 static float4 fragBloc(VB i, constant Cadre &c, texture2d_array<float> tc, texture2d_array<float> tr, depth2d_array<float> to, bool clair) {
-    int f = i.face; float2 uv = (f < 2 ? i.loc.zy : f < 4 ? i.loc.xz : i.loc.xy) * .25;
+    int f = i.face; float2 uv = f < 2 ? i.loc.zy : f < 4 ? i.loc.xz : i.loc.xy;
+    // Trois dessins par matière : dessus, flanc, dessous.
+    int ct = i.couche * 3 + (f == 2 ? 0 : f == 3 ? 2 : 1);
     float3 U = f < 2 ? float3(0,0,1) : float3(1,0,0), V = f == 2 || f == 3 ? float3(0,0,1) : float3(0,1,0);
-    float4 tx = tc.sample(rep, uv, i.couche), rl = tr.sample(rep, uv, i.couche);
+    float4 tx = tc.sample(rep, uv, ct), rl = tr.sample(rep, uv, ct);
     bool eau = i.couche == 28;
     Matiere m; m.alb = tx.rgb; m.brillance = rl.a; m.ciel = i.lum.x; m.halo = i.lum.y; m.ao = i.lum.z; m.transl = (i.couche == 10 || i.couche == 27) ? .5 : 0.;
     // Arêtes libres adoucies : chaque bloc exposé paraît poli par le vent.
     float4 bord = float4((i.masque & 1) ? i.uv.x : 1., (i.masque & 2) ? 1. - i.uv.x : 1., (i.masque & 4) ? i.uv.y : 1., (i.masque & 8) ? 1. - i.uv.y : 1.);
-    float4 kb = eau ? float4(0.) : 1. - smoothstep(0., .17, bord);
+    float4 kb = eau ? float4(0.) : 1. - smoothstep(0., .0625, bord);
     float3 incl = FT[f] * (kb.y - kb.x) + FB[f] * (kb.w - kb.z); float ar = max(max(kb.x, kb.y), max(kb.z, kb.w));
     float2 pente = (rl.rg - .502) * 2.;
-    m.n = normalize(FN[f] + incl * .8 + (U * pente.x + V * pente.y) * .75);
-    m.alb *= (1. + ar * .14) * mix(.72, 1.08, rl.b);
+    m.n = normalize(FN[f] + incl * .45 + (U * pente.x + V * pente.y) * .75);
+    m.alb *= (1. + ar * .1) * mix(.72, 1.08, rl.b);
     // De larges nuances à l'échelle du paysage : la répétition des dalles ne se voit plus.
-    if (tx.a < .05 && !eau) m.alb *= .9 + .2 * n3(i.monde * .11 + float(i.couche) * 7.);
+    if (tx.a < .05 && !eau) m.alb *= .94 + .12 * n3(i.monde * .11 + float(i.couche) * 7.);
     // Grandes variations de teinte, pour que deux prairies ne se ressemblent pas.
-    if (i.couche == 1 || i.couche == 10 || i.couche == 27) { float g = n3(i.loc * .055); m.alb *= mix(float3(.86, .95, .82), float3(1.16, 1.06, .84), g); }
+    if ((i.couche == 1 && f == 2) || i.couche == 10 || i.couche == 27) { float g = n3(i.loc * .055); m.alb *= mix(float3(.86, .95, .82), float3(1.16, 1.06, .84), g); }
     float t = c.oeil.w, cl = m.ciel * m.ciel;
     if (eau) {
         float3 v = normalize(c.oeil.xyz - i.monde); float2 q = i.monde.xz;

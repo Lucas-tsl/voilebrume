@@ -61,9 +61,9 @@ final class Moteur {
 
         let tx = Textures(), n = Textures.cote
         func couche(_ o: [UInt8], _ f: MTLPixelFormat) -> MTLTexture {
-            let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: n, height: n, mipmapped: true); t.textureType = .type2DArray; t.arrayLength = NB
+            let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: n, height: n, mipmapped: true); t.textureType = .type2DArray; t.arrayLength = NB * Textures.faces
             let r = d.makeTexture(descriptor: t)!
-            o.withUnsafeBytes { b in for k in 0..<NB { r.replace(region: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0, slice: k, withBytes: b.baseAddress! + k * n * n * 4, bytesPerRow: n * 4, bytesPerImage: n * n * 4) } }
+            o.withUnsafeBytes { b in for k in 0..<NB * Textures.faces { r.replace(region: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0, slice: k, withBytes: b.baseAddress! + k * n * n * 4, bytesPerRow: n * 4, bytesPerImage: n * n * 4) } }
             return r
         }
         couleurs = couche(tx.couleur, .rgba8Unorm_srgb); reliefs = couche(tx.relief, .rgba8Unorm); icones = tx.couleur
