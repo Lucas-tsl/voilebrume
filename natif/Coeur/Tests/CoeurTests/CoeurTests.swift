@@ -204,6 +204,28 @@ final class CoeurTests: XCTestCase {
         j.partie.ajoute(O.guetres); j.partie.ajoute(O.capuchon); j.partie.flamme = 20; avance(j, 5)
         XCTAssertEqual(j.joueur.allure, 1.15); XCTAssertEqual(j.partie.flamme - 20 - sans, 1, accuracy: 0.05)
     }
+    /// Tient à jour le catalogue lisible du jeu, écrit à partir des tables elles-mêmes.
+    func testCatalogue() throws {
+        func cout(_ r: Recette) -> String { r.cout.map { "\($0.1) \(nomDe($0.0).lowercased())" }.joined(separator: ", ") + (r.poste == 0 ? "" : " — près d’un \(nomDe(r.poste).lowercased())") }
+        func ligne(_ id: Int) -> String {
+            let f = fiche(id), r = recette(id)
+            return "| \(nomDe(id)) | \(f.role) | " + (r.map { "\($0.quantite) pour \(cout($0))" } ?? f.origine) + " |"
+        }
+        func table(_ titre: String, _ ids: [Int], _ derniere: String = "Comment l’obtenir") -> String { "## \(titre)\n\n| Nom | À quoi ça sert | \(derniere) |\n|---|---|---|\n" + ids.map(ligne).joined(separator: "\n") + "\n\n" }
+        let posables = (1..<NB).filter { MATIERES[$0].posable && enBesace($0) == $0 }
+        let brutes = posables.filter { recette($0) == nil && $0 < NT }, ateliers = [B.etabli, B.atre, B.malle, B.nid]
+        let pieces = posables.filter { $0 >= B.dalleTresse && stade($0) == 0 }, cultures = [B.fruitier, B.lin]
+        let faconnees = posables.filter { recette($0) != nil && $0 < NT && !ateliers.contains($0) }
+        let objets = OBJETS.keys.sorted(), g = { (id: Int) in OBJETS[id]!.genre }
+        var t = "# Catalogue de Voilebrume\n\nTout ce qui existe dans le jeu. Ce fichier est écrit par les tests à partir des tables du jeu : il ne peut pas s’en écarter.\n\n"
+        t += "## Les règles en bref\n\n- **Besace** : 160 pièces, et 20 de plus par rang de flamme. Pleine, ce que tu creuses est perdu.\n- **Ceinture** : sept perles, touches 1 à 7. Elle ne range rien, elle garde sous la main ce qui est dans la besace.\n- **Tenue** : trois places (tête, épaules, jambes). Ce que tu portes agit tout seul.\n- **Malle de brume** : 120 pièces chacune. Défaite, elle rend tout.\n- **Ateliers** : reste à quatre blocs d’un établi ou d’un âtre pour façonner ce qui le demande.\n- **Braises** : chaque menace vaincue, chaque bête soignée, chaque filon en donne. Un rang de flamme coûte vingt braises de plus que le précédent et ajoute 6 points de flamme.\n- **Cultures** : un plant se repique sur du terreau ou de la mousse. Un stade toutes les 80 secondes, deux fois plus vite avec de l’eau à trois blocs, moitié plus vite la nuit. Mûr, il se cueille et repart.\n\n"
+        t += table("Matières brutes", brutes, "Où la trouver") + table("Matières façonnées", faconnees) + table("Ateliers et repos", ateliers) + table("Pièces de construction, mobilier et lumières", pieces) + table("Cultures", cultures)
+        t += table("Outils", objets.filter { g($0) == .diapason }) + table("Armes et défense", objets.filter { [.lame, .pique, .maillet, .harpe, .fronde, .ecu].contains(g($0)) }) + table("Tenue", objets.filter { g($0) == .mante }) + table("Vivres et plans", objets.filter { [.fruit, .plan].contains(g($0)) })
+        t += "## Bêtes\n\n| Nom | Ce qu’elle t’apporte quand tu en prends soin |\n|---|---|\n| Mouton des brumes | Un rideau de brume, toutes les cinq minutes |\n| Vache des landes | Son lait rend 50 de flamme, toutes les quatre minutes |\n| Poule rousse | Un nid de mousse la première fois, puis un fruit-voile |\n| Cochon fouisseur | Deux fruits-voiles, et un cuivre-chant la première fois |\n| Chien de brume | Te suit cinq minutes et gronde quand une menace approche |\n| Dodeline | Un éclat de lueur, puis elle te suit |\n| Lampillon | Deux ambres |\n| Voilier | Deux ambres |\n\n"
+        t += "## Menaces\n\n| Nom | Butin assuré |\n|---|---|\n| Rongelueur | Un ambre et 6 braises |\n| Crachesel | Deux argiles roses et 8 braises |\n| Échassier | Un cuivre-chant ou une étoilite, et 14 braises |\n"
+        for id in posables + objets { XCTAssertFalse(fiche(id).role.isEmpty, nomDe(id)) }
+        try t.write(toFile: "CATALOGUE.md", atomically: true, encoding: .utf8)
+    }
     func testNage() {
         struct Lac: Milieu {
             func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { y < 5 || (z < -4 && y < 10) }
