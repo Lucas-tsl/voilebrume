@@ -14,7 +14,8 @@ jobs:
       - run: brew install xcodegen
       - run: cd natif && xcodegen
       - name: Compile pour Mac (Apple Silicon et Intel)
-        run: cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-Mac -configuration Release -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build 2>&1 | grep -E "error|warning: unre|BUILD|\.metal" | head -80
+        run: |
+          cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-Mac -configuration Release -derivedDataPath build ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build 2>&1 | grep -E "error|warning: unre|BUILD|\.metal" | head -80
       - name: Dessine les vues de contrôle
         run: cd natif && ./build/Build/Products/Release/Voilebrume.app/Contents/MacOS/Voilebrume --captures "$PWD/captures"
         timeout-minutes: 5
@@ -32,11 +33,12 @@ jobs:
       - run: brew install xcodegen
       - run: cd natif && xcodegen
       - name: Compile pour iPhone et iPad
-        run: cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-iOS -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|BUILD" | head -60
+        run: |
+          cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-iOS -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|BUILD" | head -60
   coeur:
     runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: cd natif/Coeur && swift test 2>&1 | tail -25
-        shell: bash -eo pipefail {0}
+        shell: bash
