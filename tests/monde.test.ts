@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { B, MATIERES, RECETTES } from '../src/blocks';
+import { B, MATIERES, OBJETS, RECETTES, info } from '../src/blocks';
 import { FACES, M, W, eclaire, maille } from '../src/mesher';
 import { Generateur, H, T, idx } from '../src/worldgen';
 
@@ -64,7 +64,7 @@ describe('maillage', () => {
 describe('matières', () => {
   it('ont des recettes réalisables', () => {
     for (const r of RECETTES) {
-      expect(MATIERES[r.sortie].posable).toBe(true);
+      expect(info(r.sortie).nom).toBeTruthy(); expect(r.sortie in OBJETS || MATIERES[r.sortie].posable).toBe(true);
       for (const [b] of r.cout) expect(MATIERES[b].durete).toBeLessThan(Infinity);
     }
   });

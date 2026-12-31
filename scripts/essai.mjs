@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { preview } from 'vite';
-const quoi = process.argv[2] ?? 'gestes', port = quoi === 'gestes' ? 4179 : 4180; // 'gestes' ou 'monde'
+const quoi = process.argv[2] ?? 'gestes', port = { gestes: 4179, monde: 4180, combat: 4181 }[quoi]; // 'gestes', 'monde' ou 'combat'
 mkdirSync('captures', { recursive: true });
 const srv = await preview({ preview: { port, strictPort: true } });
 const nav = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
@@ -18,7 +18,7 @@ try {
   await page.goto(`http://localhost:${port}/?essai`);
   await page.waitForTimeout(quoi === 'gestes' ? 7000 : 300); if (quoi === 'gestes') await photo('01-titre');
   await page.click('text=Nouvel archipel'); await page.fill('input >> nth=1', 'brise'); await photo('02-creation');
-  await page.click('text=Partir en voyage');
+  await page.click(quoi === 'combat' ? 'text=Partir en voyage' : 'text=Voyage paisible');
   await page.waitForFunction(() => window.essai.etat() === 'jeu', null, { timeout: 90000 });
   if (quoi === 'gestes') {
   await page.waitForTimeout(3500); await photo('03-depart');
@@ -38,7 +38,7 @@ try {
   if (!pose) console.log(await J(() => { const j = essai.jeu(), d = essai.cam.getWorldDirection(essai.cam.position.clone()); return JSON.stringify({ q: [j.joueur.x, j.joueur.y, j.joueur.z], v: j.monde.vise(essai.cam.position, d, 6), c: j.partie.ceinture }); }));
   ok('poser consomme un bloc', pose);
   await J(() => { essai.jeu().sac.ajoute(essai.B.RUBAN, 4); essai.jeu().sac.ajoute(essai.B.SEL, 5); });
-  await page.keyboard.press('KeyE'); await page.click('.recette:has-text("Ruban tressé")'); await photo('05-besace');
+  await page.keyboard.press('KeyE'); await page.click('.recette:has(small:text-is("2 bois-ruban"))'); await photo('05-besace');
   ok('façonner fonctionne', await J(() => essai.jeu().partie.sac[essai.B.TRESSE] === 4));
   await page.keyboard.press('KeyE');
   // Phare : on se place à côté avec les éclats requis.
@@ -56,6 +56,42 @@ try {
   await page.keyboard.up('Space'); await page.keyboard.up('KeyW');
   await J(() => { essai.jeu().joueur.y = 2; });
   await page.waitForFunction(() => essai.jeu().joueur.y > 20, null, { timeout: 20000 }); ok('la brume ramène au phare', true);
+  } else if (quoi === 'combat') {
+  await J(() => { const j = essai.jeu(); j.menaces.peuple = () => {}; }); // apparitions pilotées par l'essai
+  const face = (s, d) => J(([s, d]) => { const j = essai.jeu(), q = j.joueur; j.menaces.vide(); j.lacet = 0; j.tangage = -0.25; const z = q.z - d, y = j.monde.solSous(q.x, q.y + 4, z); j.menaces.nait(s, q.x, y, z); }, [s, d]);
+  const attend = (f, a, ms = 20000) => page.waitForFunction(f, a, { timeout: ms }).then(() => true, () => false);
+  await J(() => { const j = essai.jeu(), q = j.joueur, i = j.phares[0].ile; let best = null; for (let a = 0; a < 6.28; a += .3) { const x = Math.floor(i.x + Math.cos(a) * 18) + .5, z = Math.floor(i.z + Math.sin(a) * 18) + .5; for (let k = -2; k < 8; k++) for (let l = -1; l < 2; l++) { const y = j.monde.solSous(x + l, 103, z - k); if (y !== null) j.monde.pose(Math.floor(x + l), y, Math.floor(z - k), 0); } const ys = [0, 2, 4, 6].map((d) => j.monde.solSous(x, 103, z - d)); if (ys.every((y) => y !== null && Math.abs(y - ys[0]) < 2)) { best = [x, ys[0], z]; break; } } Object.assign(q, { x: best[0], y: best[1], z: best[2], vx: 0, vy: 0, vz: 0 }); });
+  await face('rongelueur', 6);
+  ok('le rongelueur approche et entame la flamme', await attend(() => essai.jeu().partie.flamme < 100)); await photo('10-rongelueur');
+  await J(() => { const j = essai.jeu(); j.sac.ajoute(essai.O.LAME2); j.partie.choix = j.partie.ceinture.indexOf(essai.O.LAME2); j.partie.flamme = 100; essai.majCeinture(); });
+  await face('rongelueur', 3); await page.mouse.move(560, 350); await page.mouse.down();
+  ok("l'éventail vainc le rongelueur", await attend(() => essai.jeu().partie.vaincus === 1)); await page.mouse.up();
+  await J(() => { essai.jeu().partie.flamme = 100; }); await face('rongelueur', 3); await page.keyboard.down('KeyR');
+  ok('la parade réduit le coup', await attend(() => essai.jeu().partie.flamme < 100) && await J(() => essai.jeu().partie.flamme > 95)); await page.keyboard.up('KeyR');
+  await J(() => { const j = essai.jeu(); j.partie.heure = 0.75; j.partie.flamme = 100; }); await page.waitForTimeout(500); await face('echassier', 7); await page.waitForTimeout(500); await photo('11-echassier');
+  ok("l'échassier frappe la nuit", await attend(() => essai.jeu().partie.flamme < 100));
+  await J(() => { essai.jeu().partie.heure = 0.2; }); ok('le jour dissipe les échassiers', await attend(() => essai.jeu().menaces.liste.length === 0));
+  await J(() => { essai.jeu().partie.flamme = 100; }); await face('crachesel', 6); await page.waitForTimeout(700); await photo('12-crachesel');
+  ok('le crachesel touche à distance', await attend(() => essai.jeu().partie.flamme < 100));
+  await J(() => { const j = essai.jeu(); j.partie.flamme = 100; j.sac.ajoute(essai.O.FRONDE); j.sac.ajoute(essai.B.AMBRE, 12); j.partie.choix = j.partie.ceinture.indexOf(essai.O.FRONDE); essai.majCeinture(); j.menaces.vide(); });
+  await face('crachesel', 6); await J(() => { const j = essai.jeu(), m = j.menaces.liste[0]; j.tangage = Math.atan2(m.y + .5 - essai.cam.position.y, 6) ; }); await page.mouse.down();
+  ok('la fronde vainc à distance et consomme de l’ambre', await attend(() => essai.jeu().partie.vaincus === 2) && await J(() => essai.jeu().sac.nb(essai.B.AMBRE) < 12)); await page.mouse.up();
+  // Paliers d'outil : le cuivre résiste à la main, cède au diapason.
+  await J(() => { const j = essai.jeu(), q = j.joueur; j.menaces.vide(); j.partie.choix = 6; j.lacet = 0; j.tangage = 0; j.monde.pose(Math.floor(q.x), Math.floor(q.y) + 1, Math.floor(q.z) - 2, essai.B.CUIVRE); });
+  await page.mouse.down(); await page.waitForTimeout(3500); ok('le cuivre-chant résiste à la main', await J(() => !essai.jeu().sac.nb(essai.B.CUIVRE)));
+  await J(() => essai.jeu().sac.ajoute(essai.O.DIA1)); ok('il cède au diapason de roche', await attend(() => essai.jeu().sac.nb(essai.B.CUIVRE) > 0)); await page.mouse.up();
+  // Refuge, nid, fruit, extinction.
+  await J(() => { const j = essai.jeu(); j.sac.ajoute(essai.O.REFUGE); j.partie.ceinture[0] = essai.O.REFUGE; j.partie.choix = 0; j.partie.heure = 0.45; }); await page.keyboard.press('KeyR', { delay: 700 }); await page.waitForTimeout(2500); await photo('13-refuge');
+  ok('le plan bâtit un refuge', await J(() => Object.values(essai.jeu().partie.modifs).flatMap((m) => Object.values(m)).filter((b) => b === essai.B.TRESSE).length > 60));
+  await J(() => { const j = essai.jeu(); j.partie.flamme = 40; j.sac.ajoute(essai.O.FRUIT); j.partie.ceinture[0] = essai.O.FRUIT; j.partie.choix = 0; }); await page.keyboard.press('KeyR', { delay: 700 }); ok('le fruit ranime la flamme', await J(() => essai.jeu().partie.flamme >= 74));
+  await J(() => { const j = essai.jeu(), q = j.joueur; j.partie.heure = 0.75; j.lacet = Math.PI; j.tangage = -.6; j.monde.pose(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z) + 2, essai.B.NID); }); await page.waitForTimeout(900); await page.keyboard.press('KeyF');
+  ok('dormir au nid mène à l’aube', await J(() => essai.jeu().partie.heure < 0.1 && !!essai.jeu().partie.nid));
+  await J(() => { const j = essai.jeu(); j.partie.flamme = 5; j.partie.eclats = 6; j.invul = 0; j.lacet = 0; }); await face('rongelueur', 1.3); // devant le refuge, pas sur son toit
+  const fin = await attend(() => essai.jeu().partie.eclats === 3); if (!fin) console.log(await J(() => { const j = essai.jeu(), m = j.menaces.liste[0]; return JSON.stringify({ e: essai.etat(), f: j.partie.flamme, ec: j.partie.eclats, inv: j.invul, q: [j.joueur.x, j.joueur.y, j.joueur.z], m: m && [m.sorte, m.x, m.y, m.z, m.eveil, m.arme] }); }));
+  ok("s'éteindre ramène au nid, avec la moitié des éclats", fin && await J(() => { const j = essai.jeu(); return Math.hypot(j.joueur.x - j.partie.nid[0], j.joueur.z - j.partie.nid[2]) < 2; }));
+  // Grotte réelle, avec apparitions naturelles.
+  await J(() => { const j = essai.jeu(), i = j.phares[0].ile; delete j.menaces.peuple; j.menaces.vide(); j.sac.ajoute(essai.O.PIQUE); j.partie.ceinture[1] = essai.O.PIQUE; j.partie.choix = 1; j.partie.flamme = 100; j.invul = 999; essai.majCeinture(); let y = i.alt - 25; while (j.monde.solide(i.x, y - 1, i.z)) y++; Object.assign(j.joueur, { x: i.x + .5, y, z: i.z + .5 }); while (j.joueur.occupe(j.monde)) j.joueur.y++; j.tangage = 0; j.lacet = 1; });
+  ok('des menaces apparaissent dans les grottes', await J(() => { const j = essai.jeu(); let n = 0; for (let i = 0; i < 600; i++) { j.menaces.actualise(i * .05, .05, j.joueur, false, true); n = Math.max(n, j.menaces.liste.length); } console.log('max', n); return n > 0; })); await page.waitForTimeout(600); await photo('14-grotte');
   } else {
   await J(() => { const j = essai.jeu(), p = j.phares[0]; j.monde.pose(p.x + 3, p.y, p.z, essai.B.LANTERNE); });
   await J(() => { const j = essai.jeu(); j.partie.heure = 0.72; j.partie.phares = [0, 1, 2, 3, 4]; j.lacet = 2.5; j.tangage = .25; }); await page.waitForTimeout(3500); await photo('08-nuit');

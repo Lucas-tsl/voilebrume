@@ -6,10 +6,11 @@ export interface Partie {
   joueur: { x: number; y: number; z: number; lacet: number; tangage: number } | null;
   heure: number; sac: Record<number, number>; ceinture: number[]; choix: number; eclats: number;
   phares: number[]; modifs: Modifs; caresses: number;
+  flamme: number; hostile: boolean; nid: [number, number, number] | null; vaincus: number;
 }
-export const nouvelle = (nom: string, graine: number, mode: Mode): Partie => ({
+export const nouvelle = (nom: string, graine: number, mode: Mode, hostile = false): Partie => ({
   id: crypto.randomUUID(), nom, graine, mode, creee: Date.now(), jouee: Date.now(), temps: 0, joueur: null, heure: 0.07,
-  sac: {}, ceinture: mode === 'atelier' ? [1, 5, 15, 16, 22, 11, 17] : [0, 0, 0, 0, 0, 0, 0], choix: 0, eclats: 0, phares: [], modifs: {}, caresses: 0,
+  sac: {}, ceinture: mode === 'atelier' ? [102, 1, 15, 16, 22, 11, 17] : [0, 0, 0, 0, 0, 0, 0], choix: 0, eclats: 0, phares: [], modifs: {}, caresses: 0, flamme: 100, hostile, nid: null, vaincus: 0,
 });
 
 const base = new Promise<IDBDatabase>((ok, ko) => {
@@ -21,7 +22,7 @@ async function op<R>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
   const tx = (await base).transaction('parties', mode), r = f(tx.objectStore('parties'));
   return new Promise((ok, ko) => { tx.oncomplete = () => ok(r.result); tx.onerror = tx.onabort = () => ko(tx.error); });
 }
-export const liste = async () => (await op<Partie[]>('readonly', (s) => s.getAll())).sort((a, b) => b.jouee - a.jouee);
+export const liste = async () => (await op<Partie[]>('readonly', (s) => s.getAll())).map((p) => ({ ...nouvelle(p.nom, p.graine, p.mode), ...p })).sort((a, b) => b.jouee - a.jouee);
 export const garde = (p: Partie) => op('readwrite', (s) => s.put(p));
 export const efface = (id: string) => op('readwrite', (s) => s.delete(id));
 

@@ -51,7 +51,7 @@ export class Audio {
     if (s === 'bois') { this.note(310 * r, t, d, v * 0.7, 'triangle', e, 0.003, 190); this.souffle(t, d * 0.5, v * 0.5, 700, 3); }
     if (s === 'cristal') for (const k of [1, 1.51, 2.27]) this.note(880 * k * r, t, d * 3, (v * 0.22) / k, 'sine', e, 0.003);
   }
-  un(q: 'saut' | 'souffleur' | 'atterrit' | 'eclat' | 'refus' | 'facon' | 'creature' | 'brume' | 'ui') {
+  un(q: 'saut' | 'souffleur' | 'atterrit' | 'eclat' | 'refus' | 'facon' | 'creature' | 'brume' | 'ui' | 'elan' | 'coup' | 'blesse' | 'pare' | 'alerte' | 'crache' | 'impact' | 'mange' | 'dissipe', force = 1) {
     if (!this.c) return;
     const t = this.c.currentTime, e = [this.effets], ech = [this.effets, this.echo];
     if (q === 'saut') this.souffle(t, 0.15, 0.1, 500, 1, 900);
@@ -60,6 +60,15 @@ export class Audio {
     if (q === 'eclat') [784, 1175, 1568].forEach((f, i) => this.note(f, t + i * 0.07, 0.7, 0.13, 'sine', ech));
     if (q === 'refus') this.note(200, t, 0.25, 0.15, 'triangle', e, 0.01, 150);
     if (q === 'facon') [330, 440, 660].forEach((f, i) => this.note(f, t + i * 0.05, 0.25, 0.13, 'triangle', e));
+    if (q === 'elan') this.souffle(t, 0.16, 0.16, 700, 1.4, 1900);
+    if (q === 'coup') { this.souffle(t, 0.14, 0.55, 520, 1.2, 160); this.note(210, t, 0.16, 0.25, 'triangle', e, 0.003, 90); }
+    if (q === 'blesse') { this.note(290, t, 0.3, 0.28, 'sawtooth', e, 0.005, 110); this.souffle(t, 0.22, 0.4, 260, 1, 100); }
+    if (q === 'pare') [1240, 1870, 2610].forEach((f) => this.note(f, t, 0.5, 0.08, 'sine', ech, 0.002));
+    if (q === 'alerte') { this.note(96, t, 0.7, 0.24 * force, 'sawtooth', e, 0.12, 61); this.note(410, t + 0.1, 0.45, 0.06 * force, 'triangle', ech, 0.08, 230); }
+    if (q === 'crache') this.note(520, t, 0.2, 0.18 * force, 'square', e, 0.005, 140);
+    if (q === 'impact') this.note(1500, t, 0.12, 0.08 * force, 'sine', e, 0.002, 700);
+    if (q === 'mange') [260, 310, 390].forEach((f, i) => this.note(f, t + i * 0.09, 0.12, 0.13, 'triangle', e));
+    if (q === 'dissipe') { this.souffle(t, 0.7, 0.35, 900, 1, 2600); [587, 440, 294].forEach((f, i) => this.note(f, t + i * 0.09, 0.5, 0.09, 'sine', ech)); }
     if (q === 'ui') this.note(620, t, 0.08, 0.06, 'sine', e);
     if (q === 'brume') this.souffle(t, 2, 0.6, 1400, 0.8, 160);
     if (q === 'creature') { const f = 420 + Math.random() * 260; [1, 1.33, 1.12].forEach((k, i) => this.note(f * k, t + i * 0.13, 0.22, 0.12, 'sine', ech, 0.03, f * k * 1.18)); }

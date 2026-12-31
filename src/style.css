@@ -75,3 +75,14 @@ input[type=range] { width: 100%; accent-color: var(--abricot); }
 .charge div i { display: block; height: 100%; width: 0; background: var(--lueur); transition: width .2s; }
 @media (max-width: 720px) { .deux { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+#flamme { position: absolute; left: 22px; bottom: 66px; display: flex; gap: 8px; align-items: center; font: 700 26px/1 'Bellota'; }
+#flamme svg { width: 34px; height: 44px; filter: drop-shadow(0 0 5px #0f1d2d); }
+#flamme .creux { fill: #0f1d2d99; stroke: #f6efe4aa; stroke-width: 2; }
+#flamme .vif { fill: var(--abricot); }
+#flamme.faible .vif { fill: #ff6b5e; } #flamme.faible svg { animation: vacille .7s infinite alternate; }
+@keyframes vacille { to { scale: 1.16; } }
+#blessure { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 170px 45px #c93a4a; }
+.partie small, .recette small { opacity: .85; }
+.modes { display: grid; gap: 9px; margin-bottom: 16px; }
+.modes button { text-align: left; } .modes small { display: block; font-weight: 400; }

@@ -46,7 +46,7 @@ export class Generateur {
           x: Math.round(ci * MAILLE + (hash(s, ci, cj, 2) - 0.5) * 2 * j),
           z: Math.round(cj * MAILLE + (hash(s, ci, cj, 3) - 0.5) * 2 * j),
           r: phare !== null ? 32 + hash(s, ci, cj, 4) * 5 : 17 + hash(s, ci, cj, 4) * 19,
-          alt: phare === -1 ? 46 : Math.round(34 + hash(s, ci, cj, 5) * 24),
+          alt: phare === -1 ? 60 : Math.round((phare !== null ? 54 : 44) + hash(s, ci, cj, 5) * 16),
           biome: (phare === -1 ? 0 : phare !== null ? (phare + 1) % 4 : Math.floor(hash(s, ci, cj, 6) * 4)) as Biome,
         };
       }
@@ -67,7 +67,7 @@ export class Generateur {
   private colonne(ile: Ile, x: number, z: number): Colonne | null {
     const s = this.seed, dx = x - ile.x, dz = z - ile.z, dist = Math.hypot(dx, dz);
     if (dist > ile.r * 1.35) return null;
-    const d = dist / (ile.r * (1 + 0.3 * fbm2(s + 11, x * 0.035, z * 0.035, 2)));
+    const d = dist / (ile.r * (1 + (ile.phare !== null ? 0.16 : 0.3) * fbm2(s + 11, x * 0.035, z * 0.035, 2)));
     if (d >= 1) return null;
     let relief: number;
     const n = fbm2(s + 21, x * 0.03, z * 0.03, 3);
@@ -82,7 +82,7 @@ export class Generateur {
     const plat = Math.min(1, Math.max(0, (dist - 5) / 8));
     const v = this.souffleurXZ(ile), dv = Math.min(1, Math.max(0, (Math.hypot(x - v.x, z - v.z) - 1.5) / 5));
     relief = 2 + (relief - 2) * plat * dv;
-    const fond = ile.r * 0.95 * (1 - d) ** 0.75 * (0.75 + 0.5 * bruit2(s + 41, x * 0.09, z * 0.09));
+    const fond = ile.r * 1.6 * (1 - d) ** 0.7 * (0.88 + 0.3 * bruit2(s + 41, x * 0.09, z * 0.09));
     return { haut: Math.round(ile.alt + relief), bas: Math.max(BRUME + 4, Math.round(ile.alt - 1 - fond)), d, ile };
   }
 
@@ -150,9 +150,10 @@ export class Generateur {
 
   private matiere(c: Colonne, x: number, y: number, z: number): number {
     const s = this.seed, p = c.haut - y;
-    if (p > 4 && y > c.bas + 1) {
-      const a = bruit3(s + 61, x * 0.075, y * 0.1, z * 0.075), b = bruit3(s + 71, x * 0.075, y * 0.1, z * 0.075);
-      if (Math.abs(a) < 0.13 && Math.abs(b) < 0.16) return 0;
+    if (y > c.bas + 2 && this.creux(c, x, y, z, p)) return 0;
+    if (p > 7) { // filons : le cuivre-chant à mi-profondeur, l'étoilite tout au fond
+      if (p > 19 && bruit3(s + 85, x * 0.29, y * 0.29, z * 0.29) > 0.63) return B.ETOILITE;
+      if (bruit3(s + 83, x * 0.24, y * 0.24, z * 0.24) > 0.64) return B.CUIVRE;
     }
     if (p > 5 && bruit3(s + 81, x * 0.21, y * 0.21, z * 0.21) > 0.66) return B.AMBRE;
     switch (c.ile.biome) {
@@ -164,6 +165,27 @@ export class Generateur {
       }
       default: return p < 7 ? (hash(s + 95, x, y, z) < 0.015 ? B.AMBRE : B.BASALTE) : B.FEUILLETEE;
     }
+  }
+
+  /** Galeries et salles. Quelques galeries débouchent à l'air libre pour servir d'entrées. */
+  private creux(c: Colonne, x: number, y: number, z: number, p: number): boolean {
+    const s = this.seed, i = c.ile;
+    const v = this.souffleurXZ(i);
+    if (p < 6 && (Math.hypot(x - v.x, z - v.z) < 5 || (i.phare !== null && Math.hypot(x - i.x, z - i.z) < 13))) return false;
+    // Puits en pente douce : une entrée garantie par île, à l'opposé du souffleur.
+    const a = Math.atan2(i.z - v.z, i.x - v.x), t = i.alt + 3 - y;
+    if (t > -8 && t < 28) {
+      const R = i.r * 0.46, w = a + Math.max(0, t) * 0.075, px = i.x + Math.cos(w) * R * (1 - Math.max(0, t) * 0.032), pz = i.z + Math.sin(w) * R * (1 - Math.max(0, t) * 0.032);
+      if (Math.hypot(x - px, z - pz) < 2.7) return true;
+    }
+    // Grande salle au cœur de l'île, au pied du puits.
+    const hx = x - i.x, hy = y - (i.alt - 25), hz = z - i.z, rs = Math.min(12, i.r * 0.36) * (1 + 0.25 * bruit3(s + 65, x * 0.15, y * 0.15, z * 0.15));
+    if ((hx * hx + hz * hz) / (rs * rs) + (hy * hy) / 30 < 1) return true;
+    if (p < 5) return false;
+    // Salles basses et larges.
+    if (p > 8 && bruit3(s + 63, x * 0.055, y * 0.12, z * 0.055) > 0.42) return true;
+    const g = bruit3(s + 61, x * 0.06, y * 0.09, z * 0.06), h = bruit3(s + 71, x * 0.06, y * 0.09, z * 0.06);
+    return Math.abs(g) < 0.17 && Math.abs(h) < 0.2;
   }
 
   private vegetation(ox: number, oz: number, pose: (x: number, y: number, z: number, b: number) => void) {

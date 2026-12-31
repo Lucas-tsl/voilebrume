@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { B, OPAQUE } from './blocks';
+import { B, BLOQUE, OPAQUE } from './blocks';
 import { M, W } from './mesher';
 import { Generateur, H, T, idx } from './worldgen';
 
@@ -55,7 +55,17 @@ export class Monde {
     const cx = Math.floor(x / T), cz = Math.floor(z / T), p = this.parcelles.get(cle(cx, cz));
     return p?.blocs ? p.blocs[idx(x - cx * T, y, z - cz * T)] : 0;
   }
-  solide(x: number, y: number, z: number) { return this.bloc(x, y, z) !== 0; }
+  solide(x: number, y: number, z: number) { return BLOQUE[this.bloc(x, y, z)] !== 0; }
+  /** Pour les monstres, le rideau de brume est un mur. */
+  mur(x: number, y: number, z: number) { return this.bloc(x, y, z) !== 0; }
+  /** Un plafond opaque se trouve-t-il au-dessus ? */
+  couvert(x: number, y: number, z: number) { for (let k = Math.floor(y); k < H; k++) if (OPAQUE[this.bloc(Math.floor(x), k, Math.floor(z))]) return true; return false; }
+  /** Une lumière de sécurité (lanterne, cœur de phare) brille-t-elle à moins de r blocs ? */
+  eclaire(x: number, y: number, z: number, r: number) {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z);
+    for (let i = -r; i <= r; i++) for (let k = -r; k <= r; k++) for (let j = -4; j <= 5; j++) { const b = this.bloc(X + i, Y + j, Z + k); if (b === B.LANTERNE || b === B.COEUR_VIF) return true; }
+    return false;
+  }
   charge(x: number, z: number) { return !!this.parcelles.get(cle(Math.floor(x / T), Math.floor(z / T)))?.blocs; }
 
   pose(x: number, y: number, z: number, b: number) {

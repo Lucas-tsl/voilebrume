@@ -4,7 +4,7 @@ const app = await _electron.launch({ args: ['--no-sandbox', '--use-angle=swiftsh
 const p = await app.firstWindow(), err = [];
 p.on('console', (m) => m.type() === 'error' && err.push(m.text())); p.on('pageerror', (e) => err.push(String(e)));
 await p.evaluate(() => { localStorage.reglages = JSON.stringify({ nettete: 0.75, portee: 4 }); }); await p.reload();
-await p.click('text=Nouvel archipel'); await p.click('text=Ouvrir l’atelier libre');
+await p.click('text=Nouvel archipel'); await p.click('text=Atelier libre');
 await p.waitForFunction(() => window.essai.etat() === 'jeu', null, { timeout: 60000 });
 await p.evaluate(() => essai.sauve());
 console.log('application lancée,', await p.evaluate(() => location.href), 'bureau', await p.evaluate(() => window.bureau), 'erreurs', err);

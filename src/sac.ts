@@ -1,4 +1,4 @@
-import { B, MATIERES, RECETTES, type Recette } from './blocks';
+import { B, MATIERES, OBJETS, RECETTES, type Recette } from './blocks';
 import type { Partie } from './sauvegarde';
 
 /** Règles d'inventaire, sans affichage. */
@@ -19,6 +19,8 @@ export class Sac {
     if (!(this.p.sac[b] -= n)) { delete this.p.sac[b]; const i = this.p.ceinture.indexOf(b); if (i >= 0) this.p.ceinture[i] = 0; }
     return true;
   }
+  /** Meilleur diapason possédé : il sert dès qu'on creuse, même rangé. */
+  diapason() { let p = 0, v = 1; for (const [id, o] of Object.entries(OBJETS)) if (o.genre === 'diapason' && this.nb(+id) > 0 && o.palier > p) { p = o.palier; v = o.vitesse; } return { palier: p, vitesse: v }; }
   possible(r: Recette) { return r.cout.every(([b, n]) => this.nb(b) >= n); }
   faconne(r: Recette): boolean {
     if (!this.possible(r)) return false;
@@ -33,7 +35,7 @@ export class Sac {
     c[i] = b;
   }
   contenu(): number[] {
-    return MATIERES.map((_, i) => i).filter((i) => MATIERES[i].posable && (this.libre || this.nb(i) > 0));
+    return [...Object.keys(OBJETS).map(Number), ...MATIERES.map((_, i) => i).filter((i) => MATIERES[i].posable)].filter((i) => this.libre || this.nb(i) > 0);
   }
   recettes() { return RECETTES; }
 }

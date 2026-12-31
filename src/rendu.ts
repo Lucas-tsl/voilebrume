@@ -38,6 +38,10 @@ const MOTIFS: Record<number, Motif> = {
   19: (x, y, n) => [vagues((x * 4 + Math.sin(y * 12.566) * 0.2)) * 0.1 + n(20) * 0.08 - 0.1, 0],
   20: (_x, _y, n) => [n(8) * 0.3 - 0.1, n(8) > 0.7 ? 0.25 : 0],
   21: (_x, _y, n) => [0.05, 0.8 + n(8) * 0.2],
+  23: (x, y, n) => { const v = vagues(Math.hypot(n(4), n(4, 7)) * 7 + x * 2 + y); return [(v > 0.7 ? 0.45 : -0.15) + n(16) * 0.1, v > 0.7 ? 0.28 : 0]; },
+  24: (x, y, n) => { const a = Math.atan2((y * 4) % 1 - 0.5, (x * 4) % 1 - 0.5), d = Math.hypot((x * 4) % 1 - 0.5, (y * 4) % 1 - 0.5), e = d < 0.2 + 0.17 * Math.cos(a * 6) ? 1 : 0; return [e * 0.45 - 0.3 + n(12) * 0.1, e * 0.45]; },
+  25: (x, _y, n) => [vagues(x * 12 + n(3)) * 0.12 - 0.04, 0.3],
+  26: (x, y) => { const d = Math.hypot((x * 4) % 1 - 0.5, (y * 4) % 1 - 0.5), a = Math.atan2((y * 4) % 1 - 0.5, (x * 4) % 1 - 0.5); return [vagues(d * 7 + a / 6.283) * 0.4 - 0.25, 0]; },
   22: (x, y, n) => { const d = Math.max(Math.abs((x * 4) % 1 - 0.5), Math.abs((y * 4) % 1 - 0.5)); return [(d > 0.36 && d < 0.4 ? 0.2 : 0) + n(12) * 0.07 - 0.04, 0]; },
 };
 
