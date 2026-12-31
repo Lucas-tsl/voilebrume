@@ -53,6 +53,7 @@ import UniformTypeIdentifiers
             j.partie.phares = [0, 1, 2, 3, 4]; let p = j.phares[0]
             try vue(m, j, dossier, "nuit", 0.72, V3(Double(p.x) + 0.5, Double(p.y) - 1.4, Double(p.z) + 22), tangage: 0.18)
             j.partie.ajoute(O.lame2); j.partie.equipe(O.lame2); j.galerie(); try vue(m, j, dossier, "creatures", 0.12, j.oeil, tangage: -0.12)
+            j.ferme(); try vue(m, j, dossier, "animaux", 0.12, j.oeil, tangage: -0.14)
             // Les armes : le présentoir, puis trois gestes pris sur le vif.
             j.exposeArmes(); try vue(m, j, dossier, "armes", 0.3, j.oeil, tangage: 0.03); j.etal = nil
             func joue(_ n: Int, _ e: Entrees) { for _ in 0..<n { j.avance(1 / 60, e) } }

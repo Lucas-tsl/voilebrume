@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Effet: Sendable { case saut, souffleur, atterrit, plonge, eclat, refus, facon, creature, brume, ui, elan, coup, blesse, pare, parfait, cloche, rafale, harpe, tend, ramasse, crepuscule, aube, alerte, crache, impact, mange, dissipe, phare }
+public enum Effet: Sendable { case saut, souffleur, atterrit, plonge, eclat, refus, facon, creature, brume, ui, elan, coup, blesse, pare, parfait, cloche, rafale, harpe, tend, ramasse, crepuscule, aube, alerte, crache, impact, mange, dissipe, phare, bele, meugle, caquette, grogne, aboie }
 /// Ce que le jeu demande à l'interface et au son, vidé à chaque image.
 public enum Signal: Sendable {
     case son(Effet, Double), matiere(Son, String), annonce(String, String), blessure, voileBlanc, sauve, secousse(Double)
@@ -82,6 +82,12 @@ public final class Jeu {
         menaces.actualise(t, dt, q, nuit: clarte < 0.3, actif: partie.hostile)
         repit -= dt; if partie.flamme < 100 && repit <= 0 { partie.flamme = min(100, partie.flamme + dt * 3) }
         faune.actualise(t, dt, V3(q.x, q.y, q.z))
+        // Le chien de brume flaire les menaces bien avant qu'on les voie.
+        for c in faune.liste where c.espece == .chien && c.suit > 0 && t > c.veille {
+            guard let m = menaces.liste.filter({ $0.mort == 0 }).min(by: { hypot($0.x - c.x, $0.z - c.z) < hypot($1.x - c.x, $1.z - c.z) }) else { continue }
+            let d = hypot(m.x - c.x, m.z - c.z); if d > 24 || abs(m.y - c.y) > 8 { continue }
+            c.veille = t + 14; c.alerte = t + 3; c.cap = atan2(-(m.x - c.x), -(m.z - c.z)); son(.aboie); annonce("Le chien de brume gronde", "Une menace approche, à \(Int(d)) pas.")
+        }
         let penche = q.plane ? min(0.15, max(-0.15, (q.vx * cos(lacet) - q.vz * sin(lacet)) * -0.02)) : 0
         roulis += (penche - roulis) * min(1, dt * 5)
         agit(dt, e); avanceGrains(dt)
@@ -274,14 +280,34 @@ public final class Jeu {
     private var phareProche: Phare? { phares.first { norme(V3(Double($0.x) + 0.5 - joueur.x, Double($0.y - 2) - joueur.y, Double($0.z) + 0.5 - joueur.z)) < 6.5 } }
     private func trouveInvite() -> String {
         if monde.vise(oeil, regard, 5)?.b == B.nid { return clarte < 0.35 ? "Dormir jusqu’à l’aube" : "Choisir ce nid comme refuge" }
-        if let c = faune.proche(oeil, regard) { return "Saluer \(c.nom)" }
+        if let c = faune.proche(oeil, regard) { return c.geste }
         if let p = phareProche, p.n >= 0, !partie.phares.contains(p.n) { return "Raviver le phare (\(partie.eclats) éclat\(partie.eclats > 1 ? "s" : "") sur \(p.cout))" }
         return ""
     }
     public func interagit() {
         if let c = faune.proche(oeil, regard) {
-            c.suit = 25; son(.creature)
-            if !c.don { c.don = true; if c.espece == .dodeline { partie.ajoute(B.eclat); son(.eclat); annonce("La dodeline t’offre un éclat", "Elle va te suivre un moment.") } else { partie.ajoute(B.ambre, 2); annonce("Le lampillon t’a adopté", "Il te laisse deux ambres.") } }
+            c.suit = 25
+            switch c.espece {
+            case .dodeline, .lampillon, .voilier:
+                son(.creature)
+                if !c.don { c.don = true; if c.espece == .dodeline { partie.ajoute(B.eclat); son(.eclat); annonce("La dodeline t’offre un éclat", "Elle va te suivre un moment.") } else { partie.ajoute(B.ambre, 2); annonce("Le lampillon t’a adopté", "Il te laisse deux ambres.") } }
+            case .mouton: // sa laine file la brume : on la peigne de temps en temps
+                son(.bele)
+                if t >= c.pret { c.pret = t + 300; partie.ajoute(B.rideau); son(.ramasse); annonce("Tu peignes le mouton des brumes", "Sa laine a filé la brume : un rideau de brume.") }
+            case .vache:
+                son(.meugle)
+                if t >= c.pret && partie.flamme < 100 { c.pret = t + 240; partie.flamme = min(100, partie.flamme + 50); son(.mange); annonce("La vache des landes te laisse boire", "Son lait tiède ravive ta flamme.") }
+            case .poule:
+                son(.caquette)
+                if !c.don { c.don = true; c.pret = t + 300; partie.ajoute(B.nid); son(.ramasse); annonce("La poule rousse te cède son nid", "Un nid de mousse, pour dormir à l’abri.") }
+                else if t >= c.pret { c.pret = t + 300; partie.ajoute(O.fruit); son(.ramasse); annonce("La poule rousse a déniché un fruit") }
+            case .cochon:
+                son(.grogne)
+                if t >= c.pret { c.pret = t + 300; partie.ajoute(O.fruit, 2); if !c.don { c.don = true; partie.ajoute(B.cuivre) }; son(.ramasse); annonce("Le cochon fouisseur déterre sa trouvaille", "Deux fruits, et parfois un éclat de cuivre-chant.") }
+            case .chien:
+                son(.aboie); c.suit = 300
+                if !c.don { c.don = true; annonce("Le chien de brume t’accompagne", "Sa truffe luit et il gronde quand une menace approche.") }
+            }
             return
         }
         if let v = monde.vise(oeil, regard, 5), v.b == B.nid {
@@ -324,6 +350,9 @@ public final class Jeu {
         auPhare(phares[0]); joueur.z += 8; faune.expose(joueur.x, joueur.y, joueur.z); menaces.vide()
         for (i, s) in Menace.Sorte.allCases.enumerated() { let m = menaces.nait(s, joueur.x - 2.6 + Double(i) * 2.6, joueur.y, joueur.z - 4.6); m.cap = .pi + 0.5 }
     }
+
+    /// Range les animaux de ferme devant le joueur, pour contrôler leur dessin.
+    public func ferme() { auPhare(phares[0]); joueur.z += 8; faune.ferme(joueur.x, joueur.y, joueur.z); menaces.vide() }
 
     // MARK: dessin
     public func pieces() -> Pieces {

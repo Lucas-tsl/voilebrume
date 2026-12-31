@@ -92,6 +92,17 @@ final class CoeurTests: XCTestCase {
         // Chaque arme se façonne avec des matières du jeu.
         for id in OBJETS.keys where id != O.fruit { XCTAssertTrue(RECETTES.contains { $0.sortie == id }, nomDe(id)) }
     }
+    func testFerme() throws {
+        let j = pret(Partie(nom: "ferme", graine: graine("brise"), mode: .voyage, hostile: false)); j.ferme()
+        XCTAssertEqual(Set(j.faune.liste.map { $0.espece }), [.vache, .mouton, .cochon, .poule, .chien])
+        XCTAssertEqual(Set(Creature.Espece.allCases.map { Creature($0, 0, 0, 0).nom }).count, Creature.Espece.allCases.count)
+        for c in j.faune.liste { var o = Pieces(); c.pieces(3, &o); XCTAssertGreaterThan(o.par.reduce(0) { $0 + $1.count }, 14, c.nom) }
+        // Chaque bête rend un service : la vache ravive la flamme, le mouton donne un rideau de brume.
+        func vers(_ e: Creature.Espece) { let c = j.faune.liste.first { $0.espece == e }!; j.joueur.x = c.x; j.joueur.z = c.z + 1.6; j.joueur.y = c.y; j.lacet = 0; j.tangage = e == .vache ? -0.35 : -0.55 }
+        j.partie.flamme = 30; vers(.vache); j.interagit(); XCTAssertEqual(j.partie.flamme, 80)
+        let avant = j.partie.nb(B.rideau); vers(.mouton); j.interagit(); XCTAssertEqual(j.partie.nb(B.rideau), avant + 1); j.interagit(); XCTAssertEqual(j.partie.nb(B.rideau), avant + 1)
+        vers(.chien); j.interagit(); XCTAssertGreaterThan(j.faune.liste.first { $0.espece == .chien }!.suit, 100)
+    }
     func testNage() {
         struct Lac: Milieu {
             func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { y < 5 || (z < -4 && y < 10) }
