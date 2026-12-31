@@ -8,9 +8,9 @@ import CryptoKit
     enum Etat: Equatable { case repos, cherche, aJour, disponible(String), telecharge, prete, echec(String) }
     struct Erreur: LocalizedError { let errorDescription: String?; init(_ t: String) { errorDescription = t } }
     private struct Version: Decodable { let tag_name: String, name: String?, assets: [Piece]; struct Piece: Decodable { let name: String, browser_download_url: URL, digest: String? } }
-    static let depot = "Lucas-tsl/voilebrume"
-    static var numero: Int { Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
-    static var version: String { "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(numero))" }
+    nonisolated static let depot = "Lucas-tsl/voilebrume"
+    nonisolated static var numero: Int { Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
+    nonisolated static var version: String { "\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?") (\(numero))" }
     @Published var etat = Etat.repos
     private var trouvee: (url: URL, empreinte: String)?
 
@@ -45,7 +45,7 @@ import CryptoKit
     nonisolated static func remplace(zip: URL, empreinte: String, app: URL) throws {
         if app.path.contains("/AppTranslocation/") { throw Erreur("Déplace d’abord Voilebrume dans le dossier Applications, puis relance-la.") }
         let fm = FileManager.default
-        let lue = SHA256.hash(data: try Data(contentsOf: zip, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
+        let lue = try SHA256.hash(data: Data(contentsOf: zip, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
         guard lue == empreinte.lowercased() else { throw Erreur("Le fichier téléchargé ne correspond pas à l’empreinte publiée. Rien n’a été modifié.") }
         let atelier = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
         defer { try? fm.removeItem(at: atelier) }

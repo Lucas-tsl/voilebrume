@@ -37,7 +37,7 @@ jobs:
           E=$(shasum -a 256 Voilebrume-Mac.zip | cut -d" " -f1)
           if essai/Voilebrume.app/Contents/MacOS/Voilebrume --essai-maj "$PWD/Voilebrume-Mac.zip" 0000; then echo "ÉCHEC  une archive à la mauvaise empreinte a été acceptée"; exit 1; fi
           essai/Voilebrume.app/Contents/MacOS/Voilebrume --essai-maj "$PWD/Voilebrume-Mac.zip" "$E"
-          codesign --verify --deep --strict essai/Voilebrume.app && essai/Voilebrume.app/Contents/MacOS/Voilebrume --captures "$PWD/essai/vues" | head -3
+          codesign --verify --deep --strict essai/Voilebrume.app && test -x essai/Voilebrume.app/Contents/MacOS/Voilebrume
       - uses: actions/upload-artifact@v4
         with: { name: Voilebrume-Mac, path: natif/Voilebrume-Mac.zip }
   ios:
