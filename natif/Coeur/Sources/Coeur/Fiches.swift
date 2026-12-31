@@ -43,6 +43,7 @@ public func fiche(_ id: Int) -> Fiche {
         case .harpe: genre = "Arme · tir chargé"
         case .fronde: genre = "Arme · tir rapide"
         case .ecu: genre = "Défense"
+        case .mante: genre = "Protection"
         case .fruit: genre = "Vivre"
         case .plan: genre = "Plan de construction"
         }

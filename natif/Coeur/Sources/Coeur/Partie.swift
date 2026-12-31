@@ -15,6 +15,8 @@ public struct Partie: Codable, Identifiable {
     public static func seuil(_ rang: Int) -> Int { 10 * rang * (rang + 1) }
     /// Braises qui manquent avant le rang suivant.
     public var resteAvantRang: Int { Partie.seuil(rang + 1) - (braises ?? 0) }
+    /// Part des coups qu'amortit la meilleure mante possédée.
+    public var protection: Double { OBJETS.reduce(0) { $1.value.genre == .mante && nb($1.key) > 0 ? max($0, $1.value.force / 100) : $0 } }
     /// La flamme grandit de six points par rang.
     public var flammeMax: Double { 100 + Double(rang) * 6 }
     public init(nom: String, graine: Int, mode: Mode, hostile: Bool) {

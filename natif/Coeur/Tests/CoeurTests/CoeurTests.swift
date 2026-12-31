@@ -88,7 +88,7 @@ final class CoeurTests: XCTestCase {
         j.menaces.vide(); avance(j, 1); j.partie.ajoute(O.ecu); j.partie.flamme = 100
         let r = j.menaces.nait(.rongelueur, q.x, q.y, q.z + 3); e = Entrees(); e.pose = true; var sonne = false
         for _ in 0..<600 { vers(j, r); avance(j, 1 / 60, e); if r.sonne > 1 { sonne = true } }
-        XCTAssertEqual(j.partie.flamme, 100); XCTAssertTrue(sonne)
+        XCTAssertEqual(j.partie.flamme, j.partie.flammeMax); XCTAssertTrue(sonne)
         // Chaque arme se façonne avec des matières du jeu.
         for id in OBJETS.keys where id != O.fruit { XCTAssertTrue(RECETTES.contains { $0.sortie == id }, nomDe(id)) }
     }
@@ -121,6 +121,9 @@ final class CoeurTests: XCTestCase {
         j.partie.ajoute(B.terreau, 7); j.malleOuverte = "1,2,3"; j.range(B.terreau); XCTAssertEqual(j.partie.nb(B.terreau), 0); XCTAssertEqual(j.contenuMalle.first?.n, 7)
         let relu = try JSONDecoder().decode(Partie.self, from: JSONEncoder().encode(j.instantane())); XCTAssertEqual(relu.malles?["1,2,3"]?[B.terreau], 7)
         j.reprend(B.terreau); XCTAssertEqual(j.partie.nb(B.terreau), 7); XCTAssertTrue(j.contenuMalle.isEmpty)
+        // Les mantes : seule la meilleure compte, et elle amortit les coups.
+        XCTAssertEqual(j.partie.protection, 0); j.partie.ajoute(O.mante1); XCTAssertEqual(j.partie.protection, 0.15); j.partie.ajoute(O.mante3); XCTAssertEqual(j.partie.protection, 0.45)
+        XCTAssertEqual(recette(O.mante2)?.poste, B.etabli)
         for b in [B.etabli, B.atre, B.malle] { XCTAssertNotNil(recette(b)); XCTAssertFalse(fiche(b).role.isEmpty) }
     }
     func testNage() {

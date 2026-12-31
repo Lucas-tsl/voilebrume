@@ -271,11 +271,11 @@ public final class Jeu {
                 arret = 0.08; signaux.append(.secousse(0.5)); onde(V3(q.x - dx / l * 0.9, q.y + 0.9, q.z - dz / l * 0.9), 1.6, 0xffe3a1)
                 if auteur == nil { menaces.lance(oeil + regard * 0.6, regard * 26, force * 2, true, teinte: 0xffe3a1) }
             }
-            if !ecu && !parfait { perd((force * 0.2).rounded()) }
+            if !ecu && !parfait { perd((force * 0.2 * (1 - partie.protection)).rounded()) }
             return
         }
         q.vx += dx / l * 7; q.vz += dz / l * 7; if q.auSol { q.vy = 4.5 }
-        perd(force)
+        perd((force * (1 - partie.protection)).rounded())
     }
     private func perd(_ n: Double) {
         if partie.libre { return }

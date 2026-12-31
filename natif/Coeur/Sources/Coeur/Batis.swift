@@ -64,6 +64,9 @@ func piecesMain(_ id: Int, _ m: M4, _ t: Double, _ o: inout Pieces, tension: Dou
         o.met(.boule, m * .e(0.25, 0.3, 0.035), 0x3f6f78); o.met(.tore, m * .e(0.212, 0.255, 0.16), q.couleur, 0.1)
         for k in 0..<6 { o.met(.plume, m * .t(0, 0, 0.03) * .rz(Double(k) * 1.047 + 0.5) * .t(0, 0.05, 0) * .e(0.95, 0.36, 1), k % 2 == 0 ? 0x5fc2ae : 0x8fd8d2, 0.15) }
         o.met(.boule, m * .t(0, 0, 0.04) * .e(0.062, 0.062, 0.05), 0xffe3a1, lueur); o.met(.tore, m * .t(0, 0, 0.04) * .e(0.07, 0.07, 0.1), 0xd8b48a)
+    case .mante: // mante pliée sur le bras, fermoir en goutte
+        for k in 0..<4 { o.met(.boule, m * .t(0, 0.02 + Double(k) * 0.05, 0) * .rz(sin(t * 1.3 + Double(k)) * 0.05) * .e(0.2 - Double(k) * 0.025, 0.045, 0.13), k % 2 == 0 ? q.couleur : 0xd8f0f4, 0.05) }
+        o.met(.tore, m * .t(0, 0.22, 0.02) * .e(0.05, 0.05, 0.08), 0xd8b48a); o.met(.boule, m * .t(0, 0.22, 0.03) * .e(0.03, 0.03, 0.03), 0xd9f2e6, 1.2)
     case .fronde:
         o.met(.cylindre, m * .t(0, -0.26, 0) * .e(0.028, 0.32, 0.028), bois)
         for s in [-1.0, 1] { o.met(.cylindre, m * .t(0, 0.04, 0) * .rz(-s * 0.6) * .e(0.022, 0.27, 0.022), bois); o.met(.cylindre, m * .t(s * 0.152, 0.262, 0) * .rz(s * 1.85) * .e(0.006, 0.16, 0.006), 0xf6efe4) }

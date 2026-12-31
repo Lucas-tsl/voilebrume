@@ -95,7 +95,7 @@ private struct Chargement: View {
 /// Matière ou objet, présenté comme une perle.
 struct Perle: View {
     @ObservedObject var s: Session; let id: Int, n: Int; var taille: CGFloat = 46, choisie = false
-    private var symbole: String { switch id { case O.dia1, O.dia2, O.dia3: "tuningfork"; case O.lame1, O.lame2, O.lame3: "laurel.leading"; case O.pique, O.pique2: "moon.stars.fill"; case O.maillet1, O.maillet2: "bell.fill"; case O.harpe1, O.harpe2: "music.quarternote.3"; case O.ecu: "shield.lefthalf.filled"; case O.fronde: "smallcircle.filled.circle"; case O.fruit: "leaf.fill"; case O.refuge: "house.fill"; default: "road.lanes" } }
+    private var symbole: String { switch id { case O.dia1, O.dia2, O.dia3: "tuningfork"; case O.lame1, O.lame2, O.lame3: "laurel.leading"; case O.pique, O.pique2: "moon.stars.fill"; case O.maillet1, O.maillet2: "bell.fill"; case O.harpe1, O.harpe2: "music.quarternote.3"; case O.ecu: "shield.lefthalf.filled"; case O.mante1, O.mante2, O.mante3: "wind"; case O.fronde: "smallcircle.filled.circle"; case O.fruit: "leaf.fill"; case O.refuge: "house.fill"; default: "road.lanes" } }
     var body: some View {
         ZStack {
             Circle().fill(nuit.opacity(id == 0 ? 0.4 : 0.85))
@@ -259,6 +259,7 @@ private struct Besace: View {
                     if o.portee < 10 { mesure("Allonge", o.portee / 6, String(format: "%.1f m", o.portee)) }
                     mesure("Cadence", min(1, 0.36 / o.cadence), String(format: "%.1f par seconde", 1 / o.cadence))
                 }
+                if let o, o.genre == .mante { mesure("Protection", o.force / 60, "\(Int(o.force)) % des coups amortis") }
                 if let o, o.genre == .diapason { mesure("Vitesse de creusage", o.vitesse / 5, "× \(String(format: "%.1f", o.vitesse))") }
                 if let m {
                     if m.durete.isFinite { mesure("Dureté", min(1, m.durete / 2.4), String(format: "%.1f s à mains nues", m.durete * (m.son == .pierre ? 1.6 : 1))) }

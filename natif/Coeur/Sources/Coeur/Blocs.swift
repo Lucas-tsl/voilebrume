@@ -57,7 +57,7 @@ public let MATIERES: [Matiere] = [
 ]
 
 /// Objets tenus en main. Leurs identifiants commencent à 100 pour ne jamais croiser une matière.
-public enum Genre: Sendable { case diapason, lame, pique, maillet, harpe, ecu, fronde, fruit, plan }
+public enum Genre: Sendable { case diapason, lame, pique, maillet, harpe, ecu, mante, fronde, fruit, plan }
 public struct Objet: Sendable {
     public let nom: String, genre: Genre, couleur: UInt32, aide: String
     public let palier: Int, force: Double, portee: Double, cadence: Double, vitesse: Double
@@ -67,7 +67,7 @@ public struct Objet: Sendable {
         self.nom = nom; self.genre = genre; self.couleur = couleur; self.aide = aide; self.palier = palier; self.force = force; self.portee = portee; self.cadence = cadence; self.vitesse = vitesse; self.rayon = rayon
     }
 }
-public enum O { public static let dia1 = 100, dia2 = 101, dia3 = 102, lame1 = 103, lame2 = 104, lame3 = 105, pique = 106, fronde = 107, fruit = 108, refuge = 109, passerelle = 110, maillet1 = 111, maillet2 = 112, pique2 = 113, harpe1 = 114, harpe2 = 115, ecu = 116 }
+public enum O { public static let dia1 = 100, dia2 = 101, dia3 = 102, lame1 = 103, lame2 = 104, lame3 = 105, pique = 106, fronde = 107, fruit = 108, refuge = 109, passerelle = 110, maillet1 = 111, maillet2 = 112, pique2 = 113, harpe1 = 114, harpe2 = 115, ecu = 116, mante1 = 117, mante2 = 118, mante3 = 119 }
 public let OBJETS: [Int: Objet] = [
     O.dia1: Objet("Diapason de roche", .diapason, 0xa99bb8, "Creuse deux fois plus vite, extrait le cuivre-chant", palier: 1, force: 4, vitesse: 2),
     O.dia2: Objet("Diapason de cuivre", .diapason, 0x5fc2ae, "Creuse trois fois plus vite, extrait l’étoilite", palier: 2, force: 5, vitesse: 3.2),
@@ -82,6 +82,9 @@ public let OBJETS: [Int: Objet] = [
     O.harpe1: Objet("Harpe de brume", .harpe, 0x8fd8d2, "Maintiens pour tendre la note, relâche pour tirer. À pleine tension, la note traverse", force: 16, portee: 40, cadence: 0.35),
     O.harpe2: Objet("Harpe d’aurore", .harpe, 0xb9a8ff, "Maintiens pour tendre la note, relâche pour tirer. À pleine tension, la note traverse", force: 28, portee: 40, cadence: 0.3),
     O.ecu: Objet("Pavois-lanterne", .ecu, 0xe9c46a, "Se porte à l’autre main : le bouton de pose pare tout coup de face. Paré au dernier instant, l’assaillant est étourdi et les tirs repartent"),
+    O.mante1: Objet("Mante de feuilles", .mante, 0x7f9a5f, "Se porte sans y penser : amortit 15 % des coups. Seule ta meilleure mante compte", force: 15),
+    O.mante2: Objet("Mante de cuivre-chant", .mante, 0x5fc2ae, "Se porte sans y penser : amortit 30 % des coups. Seule ta meilleure mante compte", force: 30),
+    O.mante3: Objet("Mante d’étoilite", .mante, 0x9d8fff, "Se porte sans y penser : amortit 45 % des coups. Seule ta meilleure mante compte", force: 45),
     O.fronde: Objet("Fronde à ambre", .fronde, 0xf59a3c, "Tire à distance, consomme un ambre par tir", force: 10, portee: 40, cadence: 0.6),
     O.fruit: Objet("Fruit-voile", .fruit, 0xf08a5c, "Bouton de pose : rend 35 de flamme"),
     O.refuge: Objet("Plan de refuge", .plan, 0xc98e6a, "Bouton de pose : bâtit un abri rond et éclairé"),
@@ -112,6 +115,9 @@ public let RECETTES: [Recette] = [
     Recette(sortie: O.maillet2, quantite: 1, cout: [(B.etoilite, 7), (B.cuivre, 4)], poste: B.etabli),
     Recette(sortie: O.harpe2, quantite: 1, cout: [(B.etoilite, 5), (B.ambre, 4), (B.cuivre, 3)], poste: B.etabli),
     Recette(sortie: B.tresse, quantite: 4, cout: [(B.ruban, 2)]),
+    Recette(sortie: O.mante1, quantite: 1, cout: [(B.voile, 8), (B.tresse, 4)]),
+    Recette(sortie: O.mante2, quantite: 1, cout: [(O.mante1, 1), (B.cuivre, 6)], poste: B.etabli),
+    Recette(sortie: O.mante3, quantite: 1, cout: [(O.mante2, 1), (B.etoilite, 6)], poste: B.etabli),
     Recette(sortie: B.etabli, quantite: 1, cout: [(B.ruban, 4), (B.feuilletee, 2)]),
     Recette(sortie: B.atre, quantite: 1, cout: [(B.feuilletee, 8), (B.ambre, 1)]),
     Recette(sortie: B.malle, quantite: 1, cout: [(B.tresse, 6), (B.voile, 2)]),
