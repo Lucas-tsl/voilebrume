@@ -25,7 +25,11 @@ struct Racine: View {
             case .titre: Titre(s: s)
             case .creation: Panneau(largeur: 460) { Creation(s: s) }
             case let .chargement(a): Chargement(a: a)
-            case .jeu: Tableau(s: s)
+            case .jeu:
+                Tableau(s: s)
+                #if os(macOS)
+                .allowsHitTesting(false) // la souris est captée : tout clic va à la scène
+                #endif
             case .sac: Tableau(s: s).opacity(0.4).allowsHitTesting(false); Panneau(largeur: 860) { Besace(s: s) }
             case .pause: Panneau(largeur: 480) { Pause(s: s) }
             case let .reglages(jeu): Panneau(largeur: 460) { PageReglages(s: s, retour: jeu ? .pause : .titre) }
@@ -105,11 +109,11 @@ private struct Tableau: View {
     var body: some View {
         let t = s.tableau
         ZStack {
-            ZStack { Circle().fill(creme).frame(width: 4, height: 4); Circle().trim(from: 0, to: t.progres).stroke(menthe, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 30, height: 30) }.shadow(radius: 2)
+            ZStack { Circle().fill(creme).frame(width: 4, height: 4); Circle().trim(from: 0, to: t.progres).stroke(menthe, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 30, height: 30) }.shadow(radius: 2).allowsHitTesting(false)
             VStack(spacing: 8) {
-                Boussole(r: s.reperes).frame(width: 380, height: 44)
-                Text(t.objectif).font(texteP(15)).padding(.horizontal, 14).padding(.vertical, 5).background(nuit.opacity(0.5), in: Capsule())
-                if let a = s.annonce { VStack(spacing: 3) { Text(a.titre).font(titreP(23)); if !a.detail.isEmpty { Text(a.detail).font(texteP(15)).multilineTextAlignment(.center) } }.padding(.horizontal, 24).padding(.vertical, 12).background(nuit.opacity(0.72), in: Galet()).frame(maxWidth: 480).transition(.opacity.combined(with: .offset(y: -8))) }
+                Boussole(r: s.reperes).frame(width: 380, height: 44).allowsHitTesting(false)
+                Text(t.objectif).font(texteP(15)).padding(.horizontal, 14).padding(.vertical, 5).background(nuit.opacity(0.5), in: Capsule()).allowsHitTesting(false)
+                if let a = s.annonce { VStack(spacing: 3) { Text(a.titre).font(titreP(23)); if !a.detail.isEmpty { Text(a.detail).font(texteP(15)).multilineTextAlignment(.center) } }.padding(.horizontal, 24).padding(.vertical, 12).background(nuit.opacity(0.72), in: Galet()).frame(maxWidth: 480).transition(.opacity.combined(with: .offset(y: -8))).allowsHitTesting(false) }
                 Spacer()
                 if !t.invite.isEmpty {
                     Button { s.interagit() } label: { HStack(spacing: 8) {
@@ -120,8 +124,8 @@ private struct Tableau: View {
                 }
                 HStack(spacing: 7) { ForEach(Array(t.ceinture.enumerated()), id: \.offset) { i, b in Perle(s: s, id: b, n: t.nombres[i], choisie: i == t.choix).scaleEffect(i == t.choix ? 1.14 : 1).onTapGesture { s.choisis(i) } } }.padding(.bottom, 14)
             }.padding(.top, 10)
-            VStack { Spacer(); HStack { VStack(alignment: .leading, spacing: 6) { if !t.libre { jauge("flame.fill", t.flamme, t.flamme <= 30 ? .red : abricot) }; jauge("sparkle", t.eclats, menthe) }; Spacer() } }.padding(20)
-            if !t.mesures.isEmpty { VStack { HStack { Text(t.mesures).font(.system(size: 12, design: .monospaced)).padding(8).background(.black.opacity(0.4)); Spacer() }; Spacer() }.padding(12) }
+            VStack { Spacer(); HStack { VStack(alignment: .leading, spacing: 6) { if !t.libre { jauge("flame.fill", t.flamme, t.flamme <= 30 ? .red : abricot) }; jauge("sparkle", t.eclats, menthe) }; Spacer() } }.padding(20).allowsHitTesting(false)
+            if !t.mesures.isEmpty { VStack { HStack { Text(t.mesures).font(.system(size: 12, design: .monospaced)).padding(8).background(.black.opacity(0.4)); Spacer() }; Spacer() }.padding(12).allowsHitTesting(false) }
             #if os(iOS)
             Tactile(s: s)
             #endif

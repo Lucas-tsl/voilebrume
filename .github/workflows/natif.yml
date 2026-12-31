@@ -19,6 +19,9 @@ jobs:
       - name: Dessine les vues de contrôle
         run: cd natif && ./build/Build/Products/Release/Voilebrume.app/Contents/MacOS/Voilebrume --captures "$PWD/captures"
         timeout-minutes: 5
+      - name: Parcours dans la vraie fenêtre
+        run: cd natif && ./build/Build/Products/Release/Voilebrume.app/Contents/MacOS/Voilebrume --parcours "$PWD/captures"
+        timeout-minutes: 3
       - run: cd natif/build/Build/Products/Release && codesign --verify --deep --strict Voilebrume.app && ditto -c -k --keepParent Voilebrume.app ../../../../Voilebrume-Mac.zip
       - uses: actions/upload-artifact@v4
         if: always()
@@ -36,9 +39,9 @@ jobs:
         run: |
           cd natif && set -o pipefail && xcodebuild -project Voilebrume.xcodeproj -scheme Voilebrume-iOS -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error|BUILD" | head -60
   coeur:
-    runs-on: macos-26
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: cd natif/Coeur && swift test 2>&1 | tail -25
-        shell: bash
+      - run: cd natif/Coeur && swift test

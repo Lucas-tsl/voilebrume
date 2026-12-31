@@ -17,6 +17,17 @@ Un jeu de blocs original, gratuit et open source, pensé pour Mac. Un vaste pays
 2. Glisse `Voilebrume.app` dans Applications et ouvre-la.
 3. L'application n'est pas signée par un compte développeur Apple. macOS la bloque donc au premier lancement : va dans Réglages Système, Confidentialité et sécurité, puis clique sur « Ouvrir quand même ».
 
+## Version native Apple
+
+Le dossier `natif/` contient le même jeu écrit en Swift, avec un moteur graphique Metal. Un seul code produit l'application Mac (macOS 14 et plus, Apple Silicon et Intel) et l'application iPhone et iPad (iOS 17 et plus).
+
+- `natif/Coeur` : le monde, la physique, les créatures, le combat, les sauvegardes et le son, sans dépendance à l'écran. `swift test` y vérifie notamment que le pays est identique à celui de la version web.
+- `natif/App` : le moteur Metal (`Moteur.swift`, `Nuanceurs.metal`), l'interface SwiftUI, le clavier, la souris, le tactile et les manettes.
+
+Pour l'ouvrir dans Xcode : `brew install xcodegen`, puis `cd natif && xcodegen && open Voilebrume.xcodeproj`. Pour un iPhone, choisis la cible `Voilebrume-iOS` et ton compte Apple dans Signing & Capabilities.
+
+`Voilebrume --captures dossier` dessine une série de vues sans ouvrir de fenêtre. GitHub s'en sert pour contrôler le rendu à chaque envoi.
+
 ## Commandes
 
 Les touches suivent la position physique du clavier : Z Q S D sur AZERTY, W A S D sur QWERTY.
