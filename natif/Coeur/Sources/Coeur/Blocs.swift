@@ -1,0 +1,107 @@
+import Foundation
+
+public enum Son: String, Sendable { case mou, pierre, cristal, bois, sable }
+/// Catalogue des matières de Voilebrume. L'identifiant est aussi l'indice de texture.
+public struct Matiere: Sendable {
+    public let nom: String, couleur: UInt32
+    /// Secondes pour la dissoudre. L'infini signifie inaltérable.
+    public let durete: Double
+    public let son: Son
+    /// Lumière émise, de 0 à 10.
+    public let lueur: UInt8
+    public let transparent: Bool
+    /// Palier de diapason requis.
+    public let palier: Int
+    public let posable: Bool
+    init(_ nom: String, _ couleur: UInt32, _ durete: Double, _ son: Son, lueur: UInt8 = 0, transparent: Bool = false, palier: Int = 0, posable: Bool = true) {
+        self.nom = nom; self.couleur = couleur; self.durete = durete; self.son = son; self.lueur = lueur; self.transparent = transparent; self.palier = palier; self.posable = posable
+    }
+}
+public enum B {
+    public static let vide = 0, mousse = 1, terreau = 2, feuilletee = 3, basalte = 4, sel = 5, poudre = 6, corail = 7, lilas = 8, ruban = 9, voile = 10, verre = 11, ambre = 12, eclat = 13, souffleur = 14, tresse = 15, ondulee = 16, lanterne = 17, vitrail = 18, socle = 19, coeur = 20, coeurVif = 21, poli = 22, cuivre = 23, etoilite = 24, rideau = 25, nid = 26, rousse = 27, eau = 28, neige = 29
+}
+public let MATIERES: [Matiere] = [
+    Matiere("Vide", 0x000000, .infinity, .mou, transparent: true, posable: false),
+    Matiere("Mousse", 0x87965a, 0.35, .mou),
+    Matiere("Terreau", 0x76553c, 0.4, .mou),
+    Matiere("Roche feuilletée", 0x908c84, 0.9, .pierre),
+    Matiere("Basalte strié", 0x4c4b4e, 1.1, .pierre),
+    Matiere("Argile rose", 0xcf9a80, 0.6, .pierre),
+    Matiere("Sable", 0xdcc796, 0.3, .sable),
+    Matiere("Argile rouge", 0xb2603e, 0.55, .pierre),
+    Matiere("Bruyère", 0x94789c, 0.35, .mou),
+    Matiere("Bois-ruban", 0x7d5a41, 0.6, .bois),
+    Matiere("Feuille-voile", 0x687f50, 0.2, .mou),
+    Matiere("Verre-brume", 0xbfe8e6, 0.4, .cristal, transparent: true),
+    Matiere("Ambre luisant", 0xf59a3c, 0.8, .cristal, lueur: 6),
+    Matiere("Éclat de lueur", 0x7ff5e2, 0.5, .cristal, lueur: 8, posable: false),
+    Matiere("Souffleur", 0xd9f2e6, .infinity, .pierre, lueur: 4, posable: false),
+    Matiere("Ruban tressé", 0xb98a5c, 0.5, .bois),
+    Matiere("Brique ondulée", 0xbd6a50, 0.8, .pierre),
+    Matiere("Lanterne de brume", 0xffe3a1, 0.4, .cristal, lueur: 10),
+    Matiere("Vitrail lilas", 0xc9a0f0, 0.4, .cristal, lueur: 2, transparent: true),
+    Matiere("Pierre de phare", 0xd9d3c4, .infinity, .pierre, posable: false),
+    Matiere("Cœur endormi", 0x54607a, .infinity, .cristal, posable: false),
+    Matiere("Cœur ravivé", 0xfff0b8, .infinity, .cristal, lueur: 10, posable: false),
+    Matiere("Basalte poli", 0x565c78, 0.9, .pierre),
+    Matiere("Cuivre-chant", 0x4f9d8f, 1.6, .pierre, palier: 1),
+    Matiere("Étoilite", 0x8a7bff, 2.4, .cristal, lueur: 3, palier: 2),
+    Matiere("Rideau de brume", 0xd8f0f4, 0.3, .mou, transparent: true),
+    Matiere("Nid de mousse", 0xe9c46a, 0.4, .mou),
+    Matiere("Feuille rousse", 0xb5804f, 0.2, .mou),
+    Matiere("Eau", 0x3f7f96, .infinity, .mou, transparent: true, posable: false),
+    Matiere("Neige", 0xe4ebef, 0.25, .sable),
+]
+
+/// Objets tenus en main. Leurs identifiants commencent à 100 pour ne jamais croiser une matière.
+public enum Genre: Sendable { case diapason, lame, pique, fronde, fruit, plan }
+public struct Objet: Sendable {
+    public let nom: String, genre: Genre, couleur: UInt32, aide: String
+    public let palier: Int, force: Double, portee: Double, cadence: Double, vitesse: Double
+    init(_ nom: String, _ genre: Genre, _ couleur: UInt32, _ aide: String, palier: Int = 0, force: Double = 3, portee: Double = 3, cadence: Double = 0.5, vitesse: Double = 1) {
+        self.nom = nom; self.genre = genre; self.couleur = couleur; self.aide = aide; self.palier = palier; self.force = force; self.portee = portee; self.cadence = cadence; self.vitesse = vitesse
+    }
+}
+public enum O { public static let dia1 = 100, dia2 = 101, dia3 = 102, lame1 = 103, lame2 = 104, lame3 = 105, pique = 106, fronde = 107, fruit = 108, refuge = 109, passerelle = 110 }
+public let OBJETS: [Int: Objet] = [
+    O.dia1: Objet("Diapason de roche", .diapason, 0xa99bb8, "Creuse deux fois plus vite, extrait le cuivre-chant", palier: 1, force: 4, vitesse: 2),
+    O.dia2: Objet("Diapason de cuivre", .diapason, 0x5fc2ae, "Creuse trois fois plus vite, extrait l’étoilite", palier: 2, force: 5, vitesse: 3.2),
+    O.dia3: Objet("Diapason d’étoilite", .diapason, 0x9d8fff, "Creuse cinq fois plus vite", palier: 3, force: 6, vitesse: 5),
+    O.lame1: Objet("Éventail de roche", .lame, 0xa99bb8, "Lame rapide. Parer : bouton de pose", force: 7, portee: 3.4, cadence: 0.42),
+    O.lame2: Objet("Éventail de cuivre", .lame, 0x5fc2ae, "Lame rapide. Parer : bouton de pose", force: 11, portee: 3.4, cadence: 0.4),
+    O.lame3: Objet("Éventail d’étoilite", .lame, 0x9d8fff, "Lame rapide. Parer : bouton de pose", force: 17, portee: 3.6, cadence: 0.36),
+    O.pique: Objet("Pique-lune", .pique, 0x5fc2ae, "Lente, mais touche de loin et repousse", force: 14, portee: 5.4, cadence: 0.85),
+    O.fronde: Objet("Fronde à ambre", .fronde, 0xf59a3c, "Tire à distance, consomme un ambre par tir", force: 10, portee: 40, cadence: 0.6),
+    O.fruit: Objet("Fruit-voile", .fruit, 0xf08a5c, "Bouton de pose : rend 35 de flamme"),
+    O.refuge: Objet("Plan de refuge", .plan, 0xc98e6a, "Bouton de pose : bâtit un abri rond et éclairé"),
+    O.passerelle: Objet("Plan de passerelle", .plan, 0xc98e6a, "Bouton de pose : déroule un pont de 14 blocs"),
+]
+public func nomDe(_ id: Int) -> String { OBJETS[id]?.nom ?? MATIERES[id].nom }
+
+public struct Recette: Sendable, Identifiable { public let sortie: Int, quantite: Int, cout: [(Int, Int)]; public var id: Int { sortie } }
+public let RECETTES: [Recette] = [
+    Recette(sortie: O.dia1, quantite: 1, cout: [(B.ruban, 3), (B.feuilletee, 3)]),
+    Recette(sortie: O.lame1, quantite: 1, cout: [(B.ruban, 2), (B.feuilletee, 5)]),
+    Recette(sortie: B.lanterne, quantite: 2, cout: [(B.ambre, 1), (B.voile, 2)]),
+    Recette(sortie: B.nid, quantite: 1, cout: [(B.mousse, 6), (B.voile, 4)]),
+    Recette(sortie: B.rideau, quantite: 2, cout: [(B.voile, 3)]),
+    Recette(sortie: O.refuge, quantite: 1, cout: [(B.tresse, 24), (B.lanterne, 1)]),
+    Recette(sortie: O.passerelle, quantite: 1, cout: [(B.tresse, 14)]),
+    Recette(sortie: O.dia2, quantite: 1, cout: [(B.cuivre, 5), (B.tresse, 4)]),
+    Recette(sortie: O.lame2, quantite: 1, cout: [(B.cuivre, 7), (B.ruban, 2)]),
+    Recette(sortie: O.pique, quantite: 1, cout: [(B.cuivre, 4), (B.tresse, 6)]),
+    Recette(sortie: O.fronde, quantite: 1, cout: [(B.ruban, 4), (B.voile, 6), (B.ambre, 2)]),
+    Recette(sortie: O.dia3, quantite: 1, cout: [(B.etoilite, 4), (B.cuivre, 4)]),
+    Recette(sortie: O.lame3, quantite: 1, cout: [(B.etoilite, 6), (B.cuivre, 3)]),
+    Recette(sortie: B.tresse, quantite: 4, cout: [(B.ruban, 2)]),
+    Recette(sortie: B.ondulee, quantite: 3, cout: [(B.sel, 2)]),
+    Recette(sortie: B.poli, quantite: 2, cout: [(B.basalte, 2)]),
+    Recette(sortie: B.verre, quantite: 2, cout: [(B.poudre, 3)]),
+    Recette(sortie: B.vitrail, quantite: 2, cout: [(B.verre, 1), (B.lilas, 1)]),
+    Recette(sortie: B.voile, quantite: 2, cout: [(B.mousse, 2), (B.ruban, 1)]),
+]
+public let NB = MATIERES.count
+let OPAQUE: [Bool] = MATIERES.map { !$0.transparent } + Array(repeating: false, count: 256 - MATIERES.count)
+/// Ce qui arrête le joueur : le rideau de brume et l'eau le laissent passer.
+let BLOQUE: [Bool] = (0..<256).map { $0 < NB && $0 != B.vide && $0 != B.rideau && $0 != B.eau }
+let LUEUR: [UInt8] = MATIERES.map(\.lueur) + Array(repeating: 0, count: 256 - MATIERES.count)

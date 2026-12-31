@@ -1,0 +1,5 @@
+build/
+captures/
+*.xcodeproj/
+.build/
+Voilebrume-Mac.zip

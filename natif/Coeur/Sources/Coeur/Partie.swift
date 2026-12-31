@@ -1,0 +1,61 @@
+import Foundation
+
+public enum Mode: String, Codable, Sendable { case voyage, atelier }
+/// Tout ce qui est enregistré d'une partie.
+public struct Partie: Codable, Identifiable {
+    public struct Pose: Codable { var x: Double, y: Double, z: Double, lacet: Double, tangage: Double }
+    public var id = UUID(), nom: String, graine: Int, mode: Mode, hostile: Bool
+    public var creee = Date(), jouee = Date(), temps = 0.0, heure = 0.07, joueur: Pose?
+    public var sac: [Int: Int] = [:], ceinture: [Int], choix = 0, eclats = 0, phares: [Int] = [], modifs: Modifs = [:]
+    public var flamme = 100.0, nid: [Double]?, vaincus = 0
+    public init(nom: String, graine: Int, mode: Mode, hostile: Bool) {
+        self.nom = nom; self.graine = graine; self.mode = mode; self.hostile = hostile
+        ceinture = mode == .atelier ? [102, 1, 15, 16, 22, 11, 17] : Array(repeating: 0, count: 7)
+    }
+    // --- règles d'inventaire
+    public var libre: Bool { mode == .atelier }
+    public var actif: Int { ceinture[choix] }
+    public func nb(_ b: Int) -> Int { libre ? 999 : sac[b] ?? 0 }
+    public mutating func ajoute(_ b: Int, _ n: Int = 1) {
+        if b == B.eclat { eclats += n; return }
+        if libre { return }
+        sac[b, default: 0] += n
+        if !ceinture.contains(b), let i = ceinture.firstIndex(of: 0) { ceinture[i] = b }
+    }
+    @discardableResult public mutating func retire(_ b: Int, _ n: Int = 1) -> Bool {
+        if libre { return true }
+        guard nb(b) >= n else { return false }
+        sac[b]! -= n
+        if sac[b] == 0 { sac[b] = nil; if let i = ceinture.firstIndex(of: b) { ceinture[i] = 0 } }
+        return true
+    }
+    /// Meilleur diapason possédé : il sert dès qu'on creuse, même rangé.
+    public var diapason: (palier: Int, vitesse: Double) {
+        var r = (0, 1.0); for (id, o) in OBJETS where o.genre == .diapason && nb(id) > 0 && o.palier > r.0 { r = (o.palier, o.vitesse) }; return r
+    }
+    public func possible(_ r: Recette) -> Bool { r.cout.allSatisfy { nb($0.0) >= $0.1 } }
+    @discardableResult public mutating func faconne(_ r: Recette) -> Bool {
+        guard possible(r) else { return false }
+        for (b, n) in r.cout { retire(b, n) }
+        ajoute(r.sortie, r.quantite); return true
+    }
+    /// Place une matière dans la perle choisie ; échange si elle est déjà à la ceinture.
+    public mutating func equipe(_ b: Int) { if let j = ceinture.firstIndex(of: b) { ceinture[j] = ceinture[choix] }; ceinture[choix] = b }
+    public var contenu: [Int] { (OBJETS.keys.sorted() + (1..<NB).filter { MATIERES[$0].posable }).filter { libre || nb($0) > 0 } }
+}
+
+/// Un fichier par partie, écrit en une fois pour ne jamais laisser une sauvegarde à moitié faite.
+public struct Coffre: Sendable {
+    public let dossier: URL
+    public init(_ d: URL? = nil) throws {
+        dossier = try d ?? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Voilebrume/parties")
+        try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
+    }
+    private func f(_ id: UUID) -> URL { dossier.appendingPathComponent("\(id.uuidString).json") }
+    public func garde(_ p: Partie) throws { try JSONEncoder().encode(p).write(to: f(p.id), options: .atomic) }
+    public func efface(_ id: UUID) throws { try FileManager.default.removeItem(at: f(id)) }
+    public func liste() -> [Partie] {
+        ((try? FileManager.default.contentsOfDirectory(at: dossier, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }
+            .compactMap { try? JSONDecoder().decode(Partie.self, from: Data(contentsOf: $0)) }.sorted { $0.jouee > $1.jouee }
+    }
+}

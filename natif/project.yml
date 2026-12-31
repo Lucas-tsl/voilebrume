@@ -1,0 +1,38 @@
+name: Voilebrume
+options:
+  bundleIdPrefix: io.github.lucas-tsl
+  deploymentTarget: { macOS: "14.0", iOS: "17.0" }
+packages:
+  Coeur: { path: Coeur }
+settings:
+  base:
+    PRODUCT_NAME: Voilebrume
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Voilebrume
+    INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.adventure-games
+    MTL_FAST_MATH: YES
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+targets:
+  Voilebrume-Mac:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies: [{ package: Coeur }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: io.github.lucas-tsl.voilebrume.natif, CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual } }
+  Voilebrume-iOS:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies: [{ package: Coeur }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.lucas-tsl.voilebrume.natif
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
