@@ -45,7 +45,19 @@ Les touches suivent la position physique du clavier : Z Q S D sur AZERTY, W A S 
 | Rentrer au dernier phare | H |
 | Mesures techniques | F3 |
 
-## Premiers pas
+## Armes (version native)
+
+Toutes les armes sont propres à Voilebrume. Chacune a son geste, son coup spécial et son palier supérieur en étoilite.
+
+| Arme | Rôle | Coup spécial |
+| --- | --- | --- |
+| Éventail (roche, cuivre, étoilite) | Lame rapide, pare les coups | Le troisième coup d'affilée balaie tout ce qui est devant |
+| Pique-lune, pique-aurore | Allonge, repousse | Frapper en retombant d'un saut ou d'un vol double le coup |
+| Maillet-cloche, maillet-carillon | Arme lourde | S'abat après un élan : l'onde frappe tout autour du point d'impact |
+| Harpe de brume, harpe d'aurore | Tir chargé, sans munition | À pleine tension, la note traverse les menaces |
+| Fronde à ambre | Tir rapide | Consomme un ambre par tir |
+| Pavois-lanterne | Défense, porté à l'autre main | Paré au dernier instant, l'assaillant est étourdi et les tirs repartent |
+
 
 1. Récolte du bois-ruban sur un tronc, puis de la roche feuilletée sous le terreau.
 2. Façonne un diapason pour creuser plus vite et un éventail pour te défendre.
