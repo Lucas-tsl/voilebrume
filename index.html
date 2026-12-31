@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' ws:">
+<link rel="icon" href="./icone.svg">
+<title>Voilebrume</title>
+</head>
+<body>
+<canvas id="vue"></canvas>
+<div id="hud" hidden>
+  <div id="cap" aria-hidden="true"></div>
+  <p id="but"></p>
+  <svg id="mire" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="1.8"/><circle id="anneau" r="13" pathLength="100"/></svg>
+  <p id="invite"></p>
+  <div id="ceinture"></div>
+  <p id="nom"></p>
+  <div id="eclats"></div>
+  <div id="annonces" role="status"></div>
+  <pre id="mesures" hidden></pre>
+</div>
+<div id="voile" hidden></div>
+<main id="ecran"></main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

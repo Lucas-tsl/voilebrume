@@ -1,0 +1,33 @@
+{
+  "name": "voilebrume",
+  "productName": "Voilebrume",
+  "version": "0.1.0",
+  "description": "Un monde de blocs original : des îles suspendues au-dessus d'une mer de brume.",
+  "license": "MIT",
+  "author": "Lucas-tsl",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && electron .",
+    "mac": "npm run build && node scripts/package-mac.mjs"
+  },
+  "dependencies": {
+    "@fontsource/bellota": "^6.0.2",
+    "@fontsource/bellota-text": "^6.0.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@types/three": "^0.188.0",
+    "electron": "^45.8.3",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
