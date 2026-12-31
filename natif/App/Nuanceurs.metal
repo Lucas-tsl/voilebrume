@@ -76,9 +76,15 @@ static float3 eclaire(Matiere m, float3 p, constant Cadre &c, depth2d_array<floa
 
 // MARK: blocs
 struct VB { float4 pos [[position]]; float3 monde, loc, lum; float2 uv; int face [[flat]]; int masque [[flat]]; int couche [[flat]]; };
+/// Position d'un sommet dans sa parcelle. Bit 4 du coin : pièce façonnée, x et z en huitièmes de bloc et huitièmes de y dans les bits 5 à 7. Sinon le bit 5 seul lève d'un demi-bloc (dalles).
+static float3 lieu(uchar4 a) {
+    int coin = a.w; float3 p = float3(a.xyz);
+    if (coin & 16) { p.x /= 8.; p.z /= 8.; p.y += float(coin >> 5) / 8.; } else if (coin & 32) p.y += .5;
+    return p;
+}
 static VB sommetBloc(uchar4 a, uchar4 b) {
     VB o; int coin = a.w; o.face = b.w & 7; o.masque = b.w >> 3; o.couche = b.x;
-    o.uv = float2(coin & 1, (coin >> 1) & 1); o.lum = float3(b.y / 250., b.z / 250., float((coin >> 2) & 3) / 3.); o.loc = float3(a.xyz) + float3(0., (coin & 32) ? .5 : 0., 0.);
+    o.uv = float2(coin & 1, (coin >> 1) & 1); o.lum = float3(b.y / 250., b.z / 250., float((coin >> 2) & 3) / 3.); o.loc = lieu(a);
     return o;
 }
 static float3 anime(float3 p, int couche, int face, float t) {
@@ -140,7 +146,7 @@ fragment float4 blocF(VB i [[stage_in]], constant Cadre &c [[buffer(1)]], textur
 fragment float4 clairF(VB i [[stage_in]], constant Cadre &c [[buffer(1)]], texture2d_array<float> tc [[texture(0)]], texture2d_array<float> tr [[texture(1)]], depth2d_array<float> to [[texture(2)]]) { return fragBloc(i, c, tc, tr, to, true); }
 struct VO { float4 pos [[position]]; };
 vertex VO ombreV(uint id [[vertex_id]], const device uchar4 *v [[buffer(0)]], constant float4x4 &vp [[buffer(1)]], constant float4 &org [[buffer(2)]]) {
-    uchar4 a = v[id * 2], b = v[id * 2 + 1]; return { vp * float4(anime(float3(a.xyz) + float3(0., (a.w & 32) ? .5 : 0., 0.) + org.xyz, b.x, b.w & 7, org.w), 1.) };
+    uchar4 a = v[id * 2], b = v[id * 2 + 1]; return { vp * float4(anime(lieu(a) + org.xyz, b.x, b.w & 7, org.w), 1.) };
 }
 
 // MARK: herbes et feuilles

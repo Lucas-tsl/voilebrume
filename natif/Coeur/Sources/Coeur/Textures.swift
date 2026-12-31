@@ -296,7 +296,7 @@ public struct Textures: Sendable {
     }
 
     public init() {
-        let N = Textures.cote, G = Textures.grille, E = N / G, K = N * N, C = NB * Textures.faces
+        let N = Textures.cote, G = Textures.grille, E = N / G, K = N * N, C = NT * Textures.faces
         nonisolated(unsafe) let c = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * C), r = UnsafeMutablePointer<UInt8>.allocate(capacity: K * 4 * C)
         c.initialize(repeating: 0, count: K * 4 * C); r.initialize(repeating: 0, count: K * 4 * C)
         DispatchQueue.concurrentPerform(iterations: C) { k in

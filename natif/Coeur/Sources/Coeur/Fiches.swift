@@ -32,6 +32,18 @@ private let FICHES: [Int: (String, String)] = [
     B.dalleRoche: ("Demi-bloc de pierre : pour paver, border et monter en pente douce.", "Une roche feuilletée en donne deux."),
     B.dalleBrique: ("Demi-bloc de brique : pour les seuils, les appuis et les toits bas.", "Une brique ondulée en donne deux."),
     B.dallePoli: ("Demi-bloc sombre et lisse : pour les sols soignés.", "Un basalte poli en donne deux."),
+    B.gradinTresse: ("Un gradin : deux demi-marches dans un bloc. Il monte dans le sens où tu regardes en le posant.", "Trois rubans tressés en donnent quatre."),
+    B.gradinRoche: ("Un gradin de pierre : deux demi-marches dans un bloc. Il monte dans le sens où tu regardes en le posant.", "Trois roches feuilletées en donnent quatre."),
+    B.gradinBrique: ("Un gradin de brique : deux demi-marches dans un bloc. Il monte dans le sens où tu regardes en le posant.", "Trois briques ondulées en donnent quatre."),
+    B.palis: ("Un pieu qui se relie de lui-même à ses voisins. Haut d’un bloc et demi : les bêtes ne le passent pas, toi oui, d’un bon saut.", "Se façonne à mains nues, avec du bois-ruban et du ruban tressé."),
+    B.vantail: ("Un panneau qui se tend entre deux appuis. Agis dessus pour l’ouvrir ou le fermer ; empiles-en deux pour une porte à ta taille.", "Se façonne à mains nues, avec du ruban tressé et du bois-ruban."),
+    B.echelle: ("Se plaque contre un mur. Avance contre elle pour monter, recule pour descendre ; sans rien faire, tu tiens en place.", "Se façonne à mains nues, avec du bois-ruban et de la feuille-voile."),
+    B.fruitier: ("Un plant à repiquer sur du terreau ou de la mousse. Il pousse seul, plus vite près de l’eau et la nuit ; mûr, il donne deux fruits-voiles et repart.", "Une fois sur deux, le noyau d’un fruit-voile que tu manges."),
+    B.lin: ("Un plant à repiquer sur du terreau ou de la mousse. Il pousse seul, plus vite près de l’eau et la nuit ; mûr, il donne trois feuilles-voiles et repart.", "Caché parfois dans la bruyère que tu récoltes."),
+    B.table: ("Un plateau sur quatre pieds, pour meubler un refuge.", "Se façonne à mains nues, avec du ruban tressé."),
+    B.banc: ("Une assise basse ; deux bancs voisins n’en font qu’un.", "Se façonne à mains nues, avec du ruban tressé."),
+    B.fanal: ("Une lanterne sur pied, presque aussi vive qu’une lanterne de brume, et qui tient les menaces à distance comme elle.", "Se façonne à l’établi, avec une lanterne de brume et un basalte poli."),
+    B.veilleuse: ("Une petite lueur chaude à poser au sol ou sur une table.", "Se façonne à mains nues, avec un ambre et un basalte poli."),
     B.etabli: ("L’atelier où l’on accorde outils, armes et plans. Reste à quatre blocs de lui pour façonner ce qui demande du cuivre-chant ou de l’étoilite.", "Se façonne à mains nues, avec du bois-ruban et de la roche feuilletée."),
     B.atre: ("Un foyer qui éclaire et qui cuit. Près de lui, le sable devient verre, l’argile devient brique et le basalte se polit.", "Se façonne à mains nues, avec de la roche feuilletée et un ambre."),
     B.malle: ("Garde ce que ta besace n’a pas besoin de porter. Agis dessus pour l’ouvrir ; si tu la défais, elle te rend tout.", "Se façonne à mains nues, avec du ruban tressé et de la feuille-voile."),
@@ -47,7 +59,7 @@ public func fiche(_ id: Int) -> Fiche {
         case .harpe: genre = "Arme · tir chargé"
         case .fronde: genre = "Arme · tir rapide"
         case .ecu: genre = "Défense"
-        case .mante: genre = "Protection"
+        case .mante: genre = "Tenue · \(PLACES[PLACE[id] ?? 1].lowercased())"
         case .fruit: genre = "Vivre"
         case .plan: genre = "Plan de construction"
         }

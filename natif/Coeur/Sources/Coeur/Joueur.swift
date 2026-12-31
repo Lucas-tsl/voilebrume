@@ -9,6 +9,8 @@ public final class Joueur {
     public var x = 0.0, y = 0.0, z = 0.0, vx = 0.0, vy = 0.0, vz = 0.0
     public private(set) var auSol = false, plane = false, nage = false
     public var marche = 0.0
+    /// Multiplie la vitesse au sol (guêtres de mousse).
+    public var allure = 1.0
     /// Décalage de caméra résorbé après une montée automatique.
     public var lissage = 0.0
     var evenement: Evenement?
@@ -17,10 +19,12 @@ public final class Joueur {
 
     func occupe(_ m: Milieu) -> Bool { occupe(m, x, y, z) }
     func occupe(_ m: Milieu, _ x: Double, _ y: Double, _ z: Double) -> Bool {
-        for i in bas(x - LARG)...bas(x + LARG) { for k in bas(z - LARG)...bas(z + LARG) { for j in bas(y + 1e-4)...bas(y + HAUT) where m.solide(i, j, k) {
-            // Une dalle n'occupe que la moitié basse de sa case.
-            if m.demi(i, j, k) && y + 1e-4 >= Double(j) + 0.5 { continue }
-            return true
+        let y0 = y + 1e-4, y1 = y + HAUT, j0 = bas(y0)
+        // Une case plus bas aussi : un palis dépasse d'un demi-bloc dans la case du dessus.
+        for i in bas(x - LARG)...bas(x + LARG) { for k in bas(z - LARG)...bas(z + LARG) { for j in (j0 - 1)...bas(y1) {
+            guard let bs = m.boites(i, j, k) else { if j >= j0 && m.solide(i, j, k) { return true }; continue }
+            let X = Double(i), Y = Double(j), Z = Double(k)
+            for b in bs where x + LARG > X + Double(b.x0) / 8 && x - LARG < X + Double(b.x1) / 8 && z + LARG > Z + Double(b.z0) / 8 && z - LARG < Z + Double(b.z1) / 8 && y1 > Y + Double(b.y0) / 8 && y0 < Y + Double(b.y1) / 8 { return true }
         } } }
         return false
     }
@@ -34,13 +38,16 @@ public final class Joueur {
         let l = max(1, hypot(c.avant, c.cote)), s = sin(lacet), k = cos(lacet), a = c.avant / l, b = c.cote / l, nageait = nage
         nage = m.eau(x, y + 0.7, z)
         if nage && !nageait && vy < -4 { evenement = .plonge }
-        plane = !auSol && !nage && !m.eau(x, y - 0.6, z) && c.saut && vy < 1.5
-        let v = plane ? 11.5 : nage ? (c.course ? 4.6 : 3.4) : c.course ? 7.4 : 4.7
+        let echelle = !nage && (m.grimpe(x, y - 0.2, z) || m.grimpe(x, y + 0.6, z))
+        plane = !auSol && !nage && !echelle && !m.eau(x, y - 0.6, z) && c.saut && vy < 1.5
+        let v = plane ? 11.5 : nage ? (c.course ? 4.6 : 3.4) : (c.course ? 7.4 : 4.7) * allure
         // En vol plané, la voile avance toujours un peu dans la direction du regard.
         let av = plane ? max(a, 0.35) : a, cx = (-s * av + k * b) * v, cz = (-k * av - s * b) * v
         let acc = 1 - exp(-dt * (auSol ? 13 : plane ? 2.2 : 3.5))
         vx += (cx - vx) * acc; vz += (cz - vz) * acc
         if nage { vy += ((c.saut ? 3.6 : -1.3) - vy) * (1 - exp(-dt * 6)) }
+        // Sur une échelle : on monte en avançant ou en sautant, on descend en reculant, on tient sans rien faire.
+        else if echelle { vy += ((c.saut || c.avant > 0 ? 3.4 : c.avant < 0 ? -3.4 : 0) - vy) * (1 - exp(-dt * 12)) }
         else if plane && vy < -1.9 { vy += (-1.9 - vy) * (1 - exp(-dt * 6)) }
         else { vy -= 24 * dt }
         vy = max(vy, -42)

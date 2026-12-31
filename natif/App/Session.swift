@@ -37,7 +37,10 @@ struct Reglages: Codable, Equatable { var portee = 10, volume = 0.8, musique = 0
 
     // MARK: écrans
     func lance(_ p: Partie) { debutCharge = CACurrentMediaTime(); Journal.note("Monde ouvert : mode \(p.mode.rawValue), menaces \(p.hostile ? "oui" : "non"), graine \(p.graine), \(p.phares.count) phare(s), \(Int(p.temps / 60)) min de jeu"); carte = nil; carteFaite = (1e9, 1e9); son.reveille(); son.un(.ui); jeu = Jeu(p); applique(); ecran = .chargement(0) }
-    func joue() { son.un(.ui); jeu.malleOuverte = nil; ecran = .jeu }
+    func joue() { son.un(.ui); jeu.malleOuverte = nil; jeu.atelierOuvert = nil; ecran = .jeu }
+    /// Choisit une perle de la ceinture depuis la besace.
+    func perle(_ i: Int) { jeu.partie.choix = i; son.un(.ui); rafraichit(); objectWillChange.send() }
+    func liberePerle() { jeu.partie.ceinture[jeu.partie.choix] = 0; son.un(.ui); rafraichit(); objectWillChange.send() }
     func pause() { if ecran == .jeu || ecran == .sac { sauve(); ecran = .pause } }
     func quitte() { sauve(); Journal.note("Retour au titre"); parties = coffre?.liste() ?? []; decor(); annonce = nil; ecran = .titre }
     func efface(_ p: Partie) { try? coffre?.efface(p.id); parties.removeAll { $0.id == p.id } }

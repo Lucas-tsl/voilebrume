@@ -144,6 +144,66 @@ final class CoeurTests: XCTestCase {
         XCTAssertEqual(demi, 4 + 4 * 2); XCTAssertEqual(aspect, [UInt8(B.ondulee)])
         for b in DALLES.keys { XCTAssertNotNil(recette(b)); XCTAssertFalse(fiche(b).role.isEmpty); XCTAssertTrue(MATIERES[b].posable) }
     }
+    func testPiecesEtCultures() throws {
+        let j = pret(Partie(nom: "", graine: graine("brise"), mode: .voyage, hostile: false)); avance(j, 0.5)
+        let q = j.joueur, x = bas(q.x), z = bas(q.z), sol = bas(q.y + 0.01)
+        // Un couloir dégagé vers le nord, remis à neuf avant chaque épreuve.
+        func couloir(_ plancher: Int = B.feuilletee) {
+            for k in 0...7 { for i in -1...1 { for h in 0...6 { j.monde.pose(x + i, sol + h, z - k, 0) }; j.monde.pose(x + i, sol - 1, z - k, plancher) } }
+            q.x = Double(x) + 0.5; q.y = Double(sol); q.z = Double(z) + 0.5; q.vx = 0; q.vy = 0; q.vz = 0; j.lacet = 0; j.tangage = 0
+        }
+        var e = Entrees(); e.marche.avant = 1
+        // Gradin : on monte d'un bloc entier par deux demi-marches, sans sauter.
+        couloir(); j.monde.pose(x, sol, z - 2, B.gradinRoche + 3); j.monde.pose(x, sol, z - 3, B.feuilletee)
+        var mi = false; for _ in 0..<80 { avance(j, 0.05, e); if abs(q.y - (Double(sol) + 0.5)) < 0.01 { mi = true }; if bas(q.z) <= z - 3 { break } }
+        XCTAssertTrue(mi, "la demi-marche basse du gradin porte le joueur"); XCTAssertEqual(q.y, Double(sol) + 1, accuracy: 0.01)
+        // Palis : on ne le franchit pas en marchant.
+        couloir(); for i in -1...1 { j.monde.pose(x + i, sol, z - 2, B.palis) }
+        avance(j, 3, e); XCTAssertGreaterThan(q.z, Double(z) - 1.5, "le palis arrête la marche")
+        XCTAssertEqual(boites(B.palis, heurt: false) { dx, _, _ in dx == 0 ? 0 : B.palis }?.count, 5, "un pieu et deux lisses de chaque côté")
+        // Vantail : fermé il barre le passage, un geste l'ouvre sur toute sa hauteur.
+        couloir(); for h in 0...1 { j.monde.pose(x - 1, sol + h, z - 2, B.feuilletee); j.monde.pose(x + 1, sol + h, z - 2, B.feuilletee); j.monde.pose(x, sol + h, z - 2, B.vantail) }
+        avance(j, 2, e); XCTAssertGreaterThan(q.z, Double(z) - 1.5, "le vantail fermé arrête")
+        j.interagit(); XCTAssertEqual(j.monde.bloc(x, sol, z - 2), B.vantailOuvert); XCTAssertEqual(j.monde.bloc(x, sol + 1, z - 2), B.vantailOuvert)
+        avance(j, 2, e); XCTAssertLessThanOrEqual(bas(q.z), z - 3, "le vantail ouvert laisse passer")
+        // Échelle : en avançant contre elle, on grimpe un mur de quatre blocs.
+        couloir(); for h in 0...3 { for i in -1...1 { j.monde.pose(x + i, sol + h, z - 2, B.feuilletee) }; j.monde.pose(x, sol + h, z - 1, B.echelle) }
+        var sommet = 0.0; for _ in 0..<100 { avance(j, 0.05, e); sommet = max(sommet, q.y); if bas(q.z) <= z - 2 { break } }
+        XCTAssertGreaterThanOrEqual(sommet, Double(sol) + 4, "arrivé en haut du mur"); XCTAssertEqual(bas(q.z), z - 2)
+        e.marche.avant = 0; q.x = Double(x) + 0.5; q.y = Double(sol) + 2; q.z = Double(z) - 0.6; q.vy = 0; avance(j, 1, e); XCTAssertEqual(q.y, Double(sol) + 2, accuracy: 0.05, "sans rien faire, on tient sur l’échelle")
+        // Le maillage d'une pièce : sommets en huitièmes de bloc, à l'aspect du bois-ruban.
+        let g = Generateur(11), m = Mailleur(); var v: [[UInt8]] = []; for b in -1...1 { for a in -1...1 { v.append(g.parcelle(a, b)) } }
+        var blocs = Monde.assemble(v); blocs[5 + MB + (5 + MB) * W + 100 * W * W] = UInt8(B.palis)
+        let r = m.maille(blocs, graine: 1); var fins = 0
+        for o in stride(from: 0, to: r.opaque.count, by: 8) where r.opaque[o + 3] & 16 != 0 { fins += 1; XCTAssertEqual(r.opaque[o + 4], UInt8(B.ruban)); XCTAssertEqual(Int(r.opaque[o]) / 8, 5) }
+        XCTAssertEqual(fins, 24, "un pieu isolé : six faces")
+        // Culture : un plant ne prend que sur la terre, pousse seul, se cueille et repart.
+        couloir(); j.partie.ajoute(B.fruitier, 2); j.partie.equipe(B.fruitier); j.tangage = -1
+        var pose = Entrees(); pose.pose = true; avance(j, 0.1, pose); XCTAssertEqual(j.monde.bloc(x, sol, z - 1), 0, "pas de plant sur la roche")
+        couloir(B.terreau); j.tangage = -1; avance(j, 0.3, pose); XCTAssertEqual(j.monde.bloc(x, sol, z - 1), B.fruitier); XCTAssertEqual(j.partie.nb(B.fruitier), 1)
+        avance(j, 100); XCTAssertEqual(stade(j.monde.bloc(x, sol, z - 1)), 2, "un stade toutes les 80 secondes au sec, en plein jour")
+        j.interagit(); XCTAssertEqual(j.partie.nb(O.fruit), 0, "pas de cueillette avant maturité")
+        avance(j, 80); XCTAssertEqual(stade(j.monde.bloc(x, sol, z - 1)), 3)
+        j.interagit(); XCTAssertEqual(j.partie.nb(O.fruit), 2); XCTAssertEqual(j.monde.bloc(x, sol, z - 1), B.fruitier, "le plant repart du premier stade")
+        for b in [B.gradinTresse, B.gradinRoche, B.gradinBrique, B.palis, B.vantail, B.echelle, B.table, B.banc, B.fanal, B.veilleuse] { XCTAssertNotNil(recette(b), nomDe(b)); XCTAssertNotEqual(fiche(b).role, "Matière de construction.", nomDe(b)) }
+        for b in B.gradinTresse..<NB { XCTAssertLessThan(apparence(b), NT); XCTAssertTrue(MATIERES[enBesace(b)].posable) }
+    }
+    func testBesaceEtTenue() {
+        var p = Partie(nom: "", graine: 1, mode: .voyage, hostile: true)
+        XCTAssertEqual(p.capacite, 160); p.ajoute(B.mousse, 159); XCTAssertFalse(p.pleine); p.ajoute(B.mousse); XCTAssertTrue(p.pleine); XCTAssertEqual(p.charge, 160)
+        p.braises = 20; XCTAssertEqual(p.capacite, 180); XCTAssertFalse(p.pleine)
+        // Une pièce de tenue se porte d'elle-même si sa place est libre, sans prendre de perle à la ceinture.
+        p.ajoute(O.mante1); XCTAssertEqual(p.habits, [0, O.mante1, 0]); XCTAssertEqual(p.protection, 0.15, accuracy: 1e-9); XCTAssertFalse(p.ceinture.contains(O.mante1))
+        p.ajoute(O.capuchon); p.ajoute(O.guetres); XCTAssertEqual(p.habits, [O.capuchon, O.mante1, O.guetres])
+        p.equipe(O.mante1); XCTAssertEqual(p.habits[1], 0); XCTAssertEqual(p.protection, 0); p.equipe(O.mante1); XCTAssertEqual(p.habits[1], O.mante1)
+        // Ancienne sauvegarde, sans tenue : la meilleure mante possédée est sur les épaules.
+        var a = Partie(nom: "", graine: 1, mode: .voyage, hostile: true); a.sac = [O.mante1: 1, O.mante2: 1]; XCTAssertEqual(a.habits[1], O.mante2); XCTAssertEqual(a.protection, 0.3, accuracy: 1e-9)
+        // Les guêtres allongent le pas ; le capuchon ravive la flamme.
+        let j = pret(Partie(nom: "", graine: graine("brise"), mode: .voyage, hostile: false)); avance(j, 0.2)
+        j.partie.flamme = 20; avance(j, 5); let sans = j.partie.flamme - 20
+        j.partie.ajoute(O.guetres); j.partie.ajoute(O.capuchon); j.partie.flamme = 20; avance(j, 5)
+        XCTAssertEqual(j.joueur.allure, 1.15); XCTAssertEqual(j.partie.flamme - 20 - sans, 1, accuracy: 0.05)
+    }
     func testNage() {
         struct Lac: Milieu {
             func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { y < 5 || (z < -4 && y < 10) }
@@ -161,14 +221,14 @@ final class CoeurTests: XCTestCase {
         for _ in 0..<180 { s.rend(&g, &d, 512); for v in g + d { XCTAssertTrue(v.isFinite); max = Swift.max(max, abs(v)); somme += abs(v) } }
         XCTAssertLessThanOrEqual(max, 1); XCTAssertGreaterThan(somme / 184320, 0.005)
         let x = Textures(), K = Textures.cote * Textures.cote * 4
-        XCTAssertEqual(x.couleur.count, K * NB * Textures.faces)
+        XCTAssertEqual(x.couleur.count, K * NT * Textures.faces)
         func tons(_ c: Int) -> Int { Set(stride(from: c * K, to: (c + 1) * K, by: 4).map { Int(x.couleur[$0]) << 8 | Int(x.couleur[$0 + 1]) }).count }
-        for m in 1..<NB where m != B.eau { for f in 0..<Textures.faces { XCTAssertGreaterThan(tons(Textures.couche(m, f)), 1, MATIERES[m].nom) } }
+        for m in 1..<NT where m != B.eau { for f in 0..<Textures.faces { XCTAssertGreaterThan(tons(Textures.couche(m, f)), 1, MATIERES[m].nom) } }
         // Le dessus, le flanc et le dessous d'un bloc couvert ou d'un tronc ne se confondent pas.
         for m in [B.mousse, B.lilas, B.ruban, B.feuilletee] { XCTAssertNotEqual(Array(x.couleur[Textures.couche(m, 0) * K..<Textures.couche(m, 0) * K + K]), Array(x.couleur[Textures.couche(m, 1) * K..<Textures.couche(m, 1) * K + K]), MATIERES[m].nom) }
         if let dir = ProcessInfo.processInfo.environment["VB_PLANCHE"] { // planche de contrôle : une ligne par face
-            let T = Textures.cote, W = T * (NB - 1), H = T * 3; var o = [UInt8](repeating: 0, count: W * H * 3)
-            for m in 1..<NB { for f in 0..<3 { for j in 0..<T { for i in 0..<T {
+            let T = Textures.cote, W = T * (NT - 1), H = T * 3; var o = [UInt8](repeating: 0, count: W * H * 3)
+            for m in 1..<NT { for f in 0..<3 { for j in 0..<T { for i in 0..<T {
                 let s = (Textures.couche(m, f) * K / 4 + (T - 1 - j) * T + i) * 4, d = ((f * T + j) * W + (m - 1) * T + i) * 3
                 for c in 0..<3 { o[d + c] = x.couleur[s + c] }
             } } } }

@@ -95,7 +95,7 @@ private struct Chargement: View {
 /// Matière ou objet, présenté comme une perle.
 struct Perle: View {
     @ObservedObject var s: Session; let id: Int, n: Int; var taille: CGFloat = 46, choisie = false
-    private var symbole: String { switch id { case O.dia1, O.dia2, O.dia3: "tuningfork"; case O.lame1, O.lame2, O.lame3: "laurel.leading"; case O.pique, O.pique2: "moon.stars.fill"; case O.maillet1, O.maillet2: "bell.fill"; case O.harpe1, O.harpe2: "music.quarternote.3"; case O.ecu: "shield.lefthalf.filled"; case O.mante1, O.mante2, O.mante3: "wind"; case O.fronde: "smallcircle.filled.circle"; case O.fruit: "leaf.fill"; case O.refuge: "house.fill"; default: "road.lanes" } }
+    private var symbole: String { switch id { case O.dia1, O.dia2, O.dia3: "tuningfork"; case O.lame1, O.lame2, O.lame3: "laurel.leading"; case O.pique, O.pique2: "moon.stars.fill"; case O.maillet1, O.maillet2: "bell.fill"; case O.harpe1, O.harpe2: "music.quarternote.3"; case O.ecu: "shield.lefthalf.filled"; case O.mante1, O.mante2, O.mante3: "wind"; case O.capuchon: "light.beacon.max.fill"; case O.guetres: "shoeprints.fill"; case O.fronde: "smallcircle.filled.circle"; case O.fruit: "leaf.fill"; case O.refuge: "house.fill"; default: "road.lanes" } }
     var body: some View {
         ZStack {
             Circle().fill(nuit.opacity(id == 0 ? 0.4 : 0.85))
@@ -127,7 +127,7 @@ private struct Tableau: View {
                         Text(t.invite) } }.buttonStyle(Bouton(fort: false))
                 }
                 if !t.actif.isEmpty { Text(t.actif).font(texteP(13, gras: true)).padding(.horizontal, 11).padding(.vertical, 3).background(nuit.opacity(0.5), in: Capsule()).allowsHitTesting(false) }
-                HStack(spacing: 7) { ForEach(Array(t.ceinture.enumerated()), id: \.offset) { i, b in Perle(s: s, id: b, n: t.nombres[i], choisie: i == t.choix).scaleEffect(i == t.choix ? 1.14 : 1).onTapGesture { s.choisis(i) } } }.padding(.bottom, 14)
+                HStack(spacing: 7) { ForEach(Array(t.ceinture.enumerated()), id: \.offset) { i, b in Perle(s: s, id: b, n: t.nombres[i], choisie: i == t.choix).scaleEffect(i == t.choix ? 1.14 : 1).onTapGesture { s.choisis(i) }.overlay(alignment: .top) { Text("\(i + 1)").font(texteP(10, gras: true)).shadow(color: .black.opacity(0.6), radius: 2).offset(y: -14).opacity(i == t.choix ? 1 : 0.65) } } }.padding(.bottom, 14)
             }.padding(.top, 10)
             VStack { Spacer(); HStack { VStack(alignment: .leading, spacing: 6) { if !t.libre { HStack(spacing: 8) { jauge("flame.fill", t.flamme, t.flamme <= 30 ? .red : abricot); if t.rang > 0 { Text("rang \(t.rang)").font(texteP(13, gras: true)).foregroundStyle(abricot).shadow(color: .black.opacity(0.5), radius: 2) } } }; jauge("sparkle", t.eclats, menthe) }; Spacer() } }.padding(20).allowsHitTesting(false)
             if !t.mesures.isEmpty { VStack { HStack { Text(t.mesures).font(.system(size: 12, design: .monospaced)).padding(8).background(.black.opacity(0.4)); Spacer() }; Spacer() }.padding(12).allowsHitTesting(false) }
@@ -212,41 +212,99 @@ private struct Besace: View {
     @State private var vu: Int?
     var body: some View {
         let p = s.jeu.partie, c = p.contenu, id = vu ?? (p.actif != 0 ? p.actif : c.first)
-        HStack { Text(s.jeu.malleOuverte == nil ? "Besace" : "Besace et malle").font(titreP(28)); if !p.libre { Text("Flamme de rang \(p.rang) · encore \(p.resteAvantRang) braises avant le suivant").font(texteP(13)).opacity(0.8) }; Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }
+        HStack { Text(titre).font(titreP(28)); if !p.libre { Text("Flamme de rang \(p.rang) · encore \(p.resteAvantRang) braises avant le suivant").font(texteP(13)).opacity(0.8) }; Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 24) { contenu(p, c).frame(width: 290); fiche(p, id).frame(width: 290); atelier(p).frame(width: 400) }
+            HStack(alignment: .top, spacing: 24) { contenu(p, c).frame(width: 330); fiche(p, id).frame(width: 280); atelier(p).frame(width: 400) }
             VStack(alignment: .leading, spacing: 20) { contenu(p, c); fiche(p, id); atelier(p) }
         }
     }
+    private var titre: String {
+        if s.jeu.malleOuverte != nil { return "Besace et malle" }
+        if let a = s.jeu.atelierOuvert { return nomDe(a) }
+        return "Besace"
+    }
     private func survol(_ id: Int) -> some ViewModifier { Survol(vu: $vu, id: id) }
+    private func entete(_ t: String, _ d: String, _ c: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(t).font(texteP(14, gras: true)).foregroundStyle(c); Text(d).font(texteP(12)).opacity(0.82).fixedSize(horizontal: false, vertical: true) }
+    }
+    private func cadre<V: View>(_ c: Color, @ViewBuilder _ v: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 8) { v() }.padding(11).frame(maxWidth: .infinity, alignment: .leading).background(c.opacity(0.1), in: Galet(r: 14))
+    }
     private func rayon(_ titre: String, _ ids: [Int], _ p: Partie) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(titre).font(texteP(13, gras: true)).foregroundStyle(abricot)
+        VStack(alignment: .leading, spacing: 5) {
+            Text(titre).font(texteP(12, gras: true)).foregroundStyle(abricot)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 50))], spacing: 8) { ForEach(ids, id: \.self) { b in
-                Button { vu = b; if s.jeu.malleOuverte != nil { s.range(b) } else { s.equipe(b) } } label: { Perle(s: s, id: b, n: p.nb(b), choisie: p.ceinture.contains(b)) }.buttonStyle(.plain).modifier(survol(b))
+                Button { vu = b; if s.jeu.malleOuverte != nil { s.range(b) } else { s.equipe(b) } } label: { Perle(s: s, id: b, n: p.nb(b), choisie: p.ceinture.contains(b) || p.habits.contains(b)) }.buttonStyle(.plain).modifier(survol(b))
             } }
         }
     }
+    /// En main : les sept perles de la ceinture, numérotées comme leurs touches.
+    private func ceinture(_ p: Partie) -> some View {
+        let plein: Bool = p.actif != 0
+        return cadre(menthe) {
+            entete("En main · la ceinture", "Sept perles, touches 1 à 7. Elle ne range rien : elle garde sous la main ce qui est dans ta besace.", menthe)
+            HStack(spacing: 5) { ForEach(0..<7, id: \.self) { i in
+                Button { s.perle(i); if p.ceinture[i] != 0 { vu = p.ceinture[i] } } label: { VStack(spacing: 2) { Perle(s: s, id: p.ceinture[i], n: p.nb(p.ceinture[i]), taille: 38, choisie: i == p.choix); Text("\(i + 1)").font(texteP(11, gras: true)).opacity(i == p.choix ? 1 : 0.6) } }.buttonStyle(.plain)
+            } }
+            HStack(spacing: 8) {
+                Text(plein ? "Perle \(p.choix + 1) : \(nomDe(p.actif))" : "Perle \(p.choix + 1) : libre").font(texteP(12))
+                Spacer(minLength: 0)
+                if plein { Button("La libérer") { s.liberePerle() }.buttonStyle(.plain).font(texteP(12, gras: true)).foregroundStyle(abricot) }
+            }
+        }
+    }
+    /// Sur soi : trois places, chacune avec son effet.
+    private func tenue(_ p: Partie) -> some View {
+        let h: [Int] = p.habits
+        return cadre(abricot) {
+            entete("Sur toi · la tenue", "Trois places. Ce que tu portes agit tout seul, sans occuper de perle.", abricot)
+            ForEach(0..<3, id: \.self) { k in
+                Button { if h[k] != 0 { vu = h[k]; s.equipe(h[k]) } } label: { HStack(spacing: 9) {
+                    Perle(s: s, id: h[k], n: 1, taille: 34)
+                    VStack(alignment: .leading, spacing: 0) { Text(PLACES[k]).font(texteP(11, gras: true)).opacity(0.7); Text(h[k] == 0 ? "Rien" : nomDe(h[k])).font(texteP(13, gras: true)) }
+                    Spacer(minLength: 0)
+                    Text(effet(h[k], k)).font(texteP(11)).opacity(0.85).multilineTextAlignment(.trailing)
+                } }.buttonStyle(.plain).accessibilityHint(h[k] == 0 ? "" : "Ôter")
+            }
+        }
+    }
+    private func effet(_ id: Int, _ k: Int) -> String {
+        if id == 0 { return k == 0 ? "un capuchon de veille" : k == 1 ? "une mante" : "des guêtres de mousse" }
+        if id == O.capuchon { return "ravive la flamme" }
+        if id == O.guetres { return "pas 15 % plus vif" }
+        return "amortit \(Int(OBJETS[id]?.force ?? 0)) % des coups"
+    }
     private func contenu(_ p: Partie, _ c: [Int]) -> some View {
-        let armes = c.filter { OBJETS[$0].map { ![.fruit, .plan].contains($0.genre) } ?? false }, objets = c.filter { OBJETS[$0].map { [.fruit, .plan].contains($0.genre) } ?? false }, matieres = c.filter { OBJETS[$0] == nil }
+        let habits: [Int] = c.filter { PLACE[$0] != nil }
+        let armes: [Int] = c.filter { (b: Int) -> Bool in guard let o = OBJETS[b] else { return false }; return o.genre != .fruit && o.genre != .plan && o.genre != .mante }
+        let objets: [Int] = c.filter { (b: Int) -> Bool in guard let o = OBJETS[b] else { return false }; return o.genre == .fruit || o.genre == .plan }
+        let matieres: [Int] = c.filter { OBJETS[$0] == nil }
+        let aide: String = s.jeu.malleOuverte != nil ? "Clique un élément pour le ranger dans la malle." : c.isEmpty ? "Elle est vide. Creuse quelques blocs pour la remplir." : "Clique un élément pour le mettre dans la perle \(p.choix + 1), ou pour le porter si c’est une pièce de tenue. Cerclé de vert : déjà en main ou porté."
         return VStack(alignment: .leading, spacing: 12) {
             if s.jeu.malleOuverte != nil { malle(p) }
-            Text(s.jeu.malleOuverte != nil ? "Clique un élément de ta besace pour le ranger dans la malle." : c.isEmpty ? "Ta besace est vide. Creuse quelques blocs pour la remplir." : "Passe sur un élément pour lire sa fiche. Clique pour le placer dans la perle \(p.choix + 1) de ta ceinture.").font(texteP(14)).fixedSize(horizontal: false, vertical: true)
-            if !armes.isEmpty { rayon("Outils et armes", armes, p) }
-            if !objets.isEmpty { rayon("Vivres et plans", objets, p) }
-            if !matieres.isEmpty { rayon("Matières", matieres, p) }
+            ceinture(p)
+            tenue(p)
+            cadre(creme) {
+                entete("Dans la besace", aide, creme)
+                if !p.libre { mesure("Place", Double(p.charge) / Double(p.capacite), "\(p.charge) pièces sur \(p.capacite)") }
+                if p.pleine { Text("Pleine : ce que tu creuses est perdu. Range des matières dans une malle de brume.").font(texteP(12, gras: true)).foregroundStyle(abricot).fixedSize(horizontal: false, vertical: true) }
+                if !armes.isEmpty { rayon("Outils et armes", armes, p) }
+                if !habits.isEmpty { rayon("Tenue", habits, p) }
+                if !objets.isEmpty { rayon("Vivres et plans", objets, p) }
+                if !matieres.isEmpty { rayon("Matières et pièces", matieres, p) }
+            }
         }
     }
     /// Ce que garde la malle ouverte : un clic reprend l'élément dans la besace.
     private func malle(_ p: Partie) -> some View {
-        let c = s.jeu.contenuMalle
-        return VStack(alignment: .leading, spacing: 6) {
-            Text("Malle de brume").font(texteP(13, gras: true)).foregroundStyle(menthe)
-            if c.isEmpty { Text("Elle est vide.").font(texteP(14)).opacity(0.8) }
+        let c = s.jeu.contenuMalle, n: Int = s.jeu.chargeMalle
+        return cadre(menthe) {
+            entete("Malle de brume", c.isEmpty ? "Elle est vide. Clique un élément de ta besace pour l’y ranger." : "Clique un élément pour le reprendre dans ta besace.", menthe)
+            mesure("Place", Double(n) / Double(Partie.capaciteMalle), "\(n) pièces sur \(Partie.capaciteMalle)")
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 50))], spacing: 8) { ForEach(c.map { $0.id }, id: \.self) { b in
                 Button { vu = b; s.reprend(b) } label: { Perle(s: s, id: b, n: c.first { $0.id == b }?.n ?? 0) }.buttonStyle(.plain).modifier(survol(b)).accessibilityHint("Reprendre dans la besace")
             } }
-        }.padding(10).frame(maxWidth: .infinity, alignment: .leading).background(menthe.opacity(0.1), in: Galet(r: 14))
+        }
     }
     @ViewBuilder private func fiche(_ p: Partie, _ id: Int?) -> some View {
         if let id, id != 0 {
@@ -279,18 +337,47 @@ private struct Besace: View {
             Capsule().fill(creme.opacity(0.16)).frame(height: 5).overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(abricot).frame(width: g.size.width * min(1, max(0.04, k))) } }
         }.accessibilityElement(children: .ignore).accessibilityLabel("\(t) : \(v)")
     }
-    /// Ce que coûte une recette, et l'atelier qu'elle demande.
-    private func detail(_ r: Recette, _ p: Partie, _ pres: Bool) -> String {
-        let cout: String = r.cout.map { (c: (Int, Int)) -> String in "\(min(p.nb(c.0), 99))/\(c.1) \(nomDe(c.0).lowercased())" }.joined(separator: " · ")
-        if r.poste == 0 { return cout }
-        let poste: String = nomDe(r.poste).lowercased()
-        return pres ? cout + " · " + poste + " à portée" : cout + " · à faire près d’un atelier : " + poste
+    /// Ce que coûte une recette : ce que l'on a sur ce qu'il faut.
+    private func detail(_ r: Recette, _ p: Partie) -> String {
+        r.cout.map { (c: (Int, Int)) -> String in "\(min(p.nb(c.0), 99))/\(c.1) \(nomDe(c.0).lowercased())" }.joined(separator: " · ")
+    }
+    /// Ce qui manque encore pour une recette, en clair.
+    private func manque(_ r: Recette, _ p: Partie, _ pres: Bool) -> String {
+        var m: [String] = r.cout.compactMap { (c: (Int, Int)) -> String? in p.nb(c.0) >= c.1 ? nil : "\(c.1 - p.nb(c.0)) \(nomDe(c.0).lowercased())" }
+        if !pres { m.append("être près d’un \(nomDe(r.poste).lowercased())") }
+        return m.isEmpty ? "" : "Il manque : " + m.joined(separator: ", ")
+    }
+    private func carte(_ r: Recette, _ p: Partie) -> some View {
+        let pres: Bool = s.jeu.faisable(r), ok: Bool = p.libre || (p.possible(r) && pres), m: String = p.libre ? "" : manque(r, p, pres)
+        return Button { vu = r.sortie; s.faconne(r) } label: { HStack(spacing: 9) {
+            Perle(s: s, id: r.sortie, n: r.quantite, taille: 38)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(nomDe(r.sortie)).font(texteP(14, gras: true))
+                Text(detail(r, p)).font(texteP(12)).opacity(0.85)
+                if !m.isEmpty { Text(m).font(texteP(11, gras: true)).foregroundStyle(abricot) }
+            }
+            Spacer(minLength: 0)
+        }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.78) }.buttonStyle(.plain).modifier(survol(r.sortie)).accessibilityHint(ok ? "Façonner" : m)
+    }
+    private func groupe(_ poste: Int, _ p: Partie) -> some View {
+        let pres: Bool = poste == 0 || p.libre || s.jeu.postes.contains(poste)
+        let toutes: [Recette] = RECETTES.filter { $0.poste == poste }
+        let pretes: [Recette] = toutes.filter { p.possible($0) }, autres: [Recette] = toutes.filter { !p.possible($0) }
+        let nom: String = poste == 0 ? "À mains nues" : "Avec l’" + nomDe(poste).lowercased()
+        let etat: String = poste == 0 ? "partout, sans atelier" : pres ? "à portée : tu peux façonner" : "hors de portée : approche-toi à quatre blocs, ou façonnes-en un"
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) { Text(nom).font(texteP(14, gras: true)).foregroundStyle(pres ? menthe : abricot); Text(etat).font(texteP(12)).opacity(0.8) }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) { ForEach(pretes + autres) { r in carte(r, p) } }
+        }
     }
     private func atelier(_ p: Partie) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        // L'atelier sur lequel on vient d'agir passe en tête.
+        let o: Int = s.jeu.atelierOuvert ?? 0
+        let ordre: [Int] = o == 0 ? [0, B.etabli, B.atre] : [o] + [0, B.etabli, B.atre].filter { $0 != o }
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Façonner").font(titreP(22))
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 7) { ForEach(RECETTES) { r in let pres = s.jeu.faisable(r), ok = !p.libre && p.possible(r) && pres
-                Button { vu = r.sortie; s.faconne(r) } label: { HStack(spacing: 9) { Perle(s: s, id: r.sortie, n: r.quantite, taille: 38); VStack(alignment: .leading, spacing: 1) { Text(nomDe(r.sortie)).font(texteP(14, gras: true)); Text(detail(r, p, pres)).font(texteP(12)).opacity(0.85) }; Spacer(minLength: 0) }.padding(8).background(creme.opacity(ok ? 0.17 : 0.06), in: Galet(r: 14)).opacity(ok ? 1 : 0.72) }.buttonStyle(.plain).modifier(survol(r.sortie)).accessibilityHint(ok ? "" : "Il manque des matières ou l’atelier voulu") } }
+            Text("En clair : ce que tu peux faire tout de suite. Estompé : ce qui manque est écrit dessous.").font(texteP(12)).opacity(0.8)
+            ForEach(ordre, id: \.self) { k in groupe(k, p) }
         }
     }
 }

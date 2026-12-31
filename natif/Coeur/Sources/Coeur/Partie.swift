@@ -10,13 +10,28 @@ public struct Partie: Codable, Identifiable {
     public var flamme = 100.0, nid: [Double]?, vaincus = 0
     /// Braises gagnées en chemin, et contenu des malles par position. Absents des anciennes sauvegardes.
     public var braises: Int?, malles: [String: [Int: Int]]?
+    /// Avancement de chaque culture vers son prochain stade, de 0 à 1, par position. Absent des anciennes sauvegardes.
+    public var cultures: [String: Double]?
     /// Chaque rang demande vingt braises de plus que le précédent.
     public var rang: Int { var r = 0; let b = braises ?? 0; while Partie.seuil(r + 1) <= b { r += 1 }; return r }
     public static func seuil(_ rang: Int) -> Int { 10 * rang * (rang + 1) }
     /// Braises qui manquent avant le rang suivant.
     public var resteAvantRang: Int { Partie.seuil(rang + 1) - (braises ?? 0) }
-    /// Part des coups qu'amortit la meilleure mante possédée.
-    public var protection: Double { OBJETS.reduce(0) { $1.value.genre == .mante && nb($1.key) > 0 ? max($0, $1.value.force / 100) : $0 } }
+    /// Ce que l'on porte sur soi, par place. Absent des anciennes sauvegardes : la meilleure mante possédée est alors sur les épaules.
+    public var tenue: [Int]?
+    public var habits: [Int] {
+        if let t = tenue, t.count == 3 { return t.map { $0 != 0 && (sac[$0] ?? 0) > 0 ? $0 : 0 } }
+        return [0, [O.mante3, O.mante2, O.mante1].first { (sac[$0] ?? 0) > 0 } ?? 0, 0]
+    }
+    /// Revêt un élément de tenue, ou l'ôte s'il est déjà porté.
+    public mutating func revet(_ id: Int) { guard let k = PLACE[id], nb(id) > 0 else { return }; var h = habits; h[k] = h[k] == id ? 0 : id; tenue = h }
+    /// Part des coups qu'amortit la mante portée.
+    public var protection: Double { (OBJETS[habits[1]]?.force ?? 0) / 100 }
+    /// La besace porte 160 pièces, et 20 de plus par rang de flamme. Les éclats de lueur ne pèsent rien.
+    public var capacite: Int { 160 + rang * 20 }
+    public var charge: Int { sac.values.reduce(0, +) }
+    public var pleine: Bool { !libre && charge >= capacite }
+    public static let capaciteMalle = 120
     /// La flamme grandit de six points par rang.
     public var flammeMax: Double { 100 + Double(rang) * 6 }
     public init(nom: String, graine: Int, mode: Mode, hostile: Bool) {
@@ -31,7 +46,9 @@ public struct Partie: Codable, Identifiable {
         if b == B.eclat { eclats += n; return }
         if libre { return }
         sac[b, default: 0] += n
-        if !ceinture.contains(b), let i = ceinture.firstIndex(of: 0) { ceinture[i] = b }
+        if !ceinture.contains(b), PLACE[b] == nil, let i = ceinture.firstIndex(of: 0) { ceinture[i] = b }
+        // Une pièce de tenue se porte d'elle-même si sa place est libre.
+        if let k = PLACE[b], habits[k] == 0 { var h = habits; h[k] = b; tenue = h }
     }
     @discardableResult public mutating func retire(_ b: Int, _ n: Int = 1) -> Bool {
         if libre { return true }
@@ -51,7 +68,7 @@ public struct Partie: Codable, Identifiable {
         ajoute(r.sortie, r.quantite); return true
     }
     /// Place une matière dans la perle choisie ; échange si elle est déjà à la ceinture.
-    public mutating func equipe(_ b: Int) { if let j = ceinture.firstIndex(of: b) { ceinture[j] = ceinture[choix] }; ceinture[choix] = b }
+    public mutating func equipe(_ b: Int) { if PLACE[b] != nil { revet(b); return }; if let j = ceinture.firstIndex(of: b) { ceinture[j] = ceinture[choix] }; ceinture[choix] = b }
     public var contenu: [Int] { (OBJETS.keys.sorted() + (1..<NB).filter { MATIERES[$0].posable }).filter { libre || nb($0) > 0 } }
 }
 

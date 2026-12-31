@@ -18,7 +18,9 @@ public final class Jeu {
     /// Ateliers à portée de main, et malle en cours de rangement.
     public private(set) var postes: Set<Int> = []
     public var malleOuverte: String?
-    private var prochainPostes = 0.0
+    /// Atelier sur lequel on vient d'agir : la besace s'ouvre sur ce qu'il sait faire.
+    public var atelierOuvert: Int?
+    private var prochainPostes = 0.0, prochainePousse = 0.0, avertiPleine = 0.0
     public private(set) var t = 0.0, progres = 0.0, cible: Vise?, roulis = 0.0, signaux: [Signal] = [], garde = 0.0
     public let demo: Bool
     /// Tension de la harpe, de 0 à 1.
@@ -79,6 +81,9 @@ public final class Jeu {
         var dt = dt0; if arret > 0 { arret -= dt0; dt *= 0.1 }
         t += dt; let q = joueur
         partie.temps += dt; partie.heure = (partie.heure + dt / Jeu.jour).truncatingRemainder(dividingBy: 1)
+        let hb = partie.habits; q.allure = hb[2] == O.guetres ? 1.15 : 1
+        if hb[0] == O.capuchon && partie.flamme > 0 && partie.flamme < partie.flammeMax { partie.flamme = min(partie.flammeMax, partie.flamme + dt / 5) }
+        if t >= prochainePousse { pousse(t - prochainePousse + 1); prochainePousse = t + 1 }
         if monde.charge(q.x, q.z) { q.avance(dt, e.marche, lacet, monde) }
         switch q.evenement {
         case .souffle: son(.souffleur)
@@ -153,7 +158,13 @@ public final class Jeu {
                 progres = min(1, creuse.p)
                 if creuse.p >= 1 {
                     monde.creuse(v.x, v.y, v.z); signaux.append(.matiere(m.son, "casse")); eclabousse(V3(Double(v.x), Double(v.y), Double(v.z)) + 0.5, v.b)
-                    partie.ajoute(v.b); son(.ramasse); if v.b == B.voile && alea() < 0.22 { partie.ajoute(O.fruit); son(.mange) }
+                    if partie.pleine { if t > avertiPleine { avertiPleine = t + 6; son(.refus); annonce("Ta besace est pleine", "Ce que tu creuses est perdu. Range des matières dans une malle de brume.") } } else { partie.ajoute(enBesace(v.b)); son(.ramasse) }; if v.b == B.voile && alea() < 0.22 { partie.ajoute(O.fruit); son(.mange) }
+                    // La bruyère cache parfois un plant de lin ; une culture mûre rend sa récolte avec son plant.
+                    if v.b == B.lilas && alea() < 0.3 { partie.ajoute(B.lin); annonce("Un plant de lin de brume", "Repique-le sur du terreau ou de la mousse.") }
+                    if stade(v.b) > 0 { partie.cultures?.removeValue(forKey: "\(v.x),\(v.y),\(v.z)"); if stade(v.b) == 3 { moissonne(v.b) } }
+                    // Un plant ne tient pas sans sa terre.
+                    let dessus = monde.bloc(v.x, v.y + 1, v.z)
+                    if stade(dessus) > 0 { monde.creuse(v.x, v.y + 1, v.z); partie.cultures?.removeValue(forKey: "\(v.x),\(v.y + 1),\(v.z)"); partie.ajoute(enBesace(dessus)) }
                     if v.b == B.eclat { son(.eclat) }
                     if v.b == B.cuivre || v.b == B.etoilite { merite(2) }
                     // Une malle défaite rend tout ce qu'elle gardait.
@@ -170,7 +181,15 @@ public final class Jeu {
         else if OBJETS[id] != nil { if delaiPose <= 0 { utilise(id) }; delaiPose = 0.6 }
         else if let v, delaiPose <= 0, id != 0 {
             let x = v.x + v.n.0, y = v.y + v.n.1, z = v.z + v.n.2, ici = monde.bloc(x, y, z)
-            if !gene(x, y, z) && (ici == 0 || ici == B.eau) && partie.nb(id) > 0 && monde.pose(x, y, z, id) { partie.retire(id); signaux.append(.matiere(MATIERES[id].son, "pose")); frappeMain(0.2) }
+            // Un gradin monte dans le sens du regard ; un plant ne prend que sur du terreau ou de la mousse.
+            var b = id
+            if id >= B.gradinTresse && id < B.palis { let d = regard; b = id + (abs(d.x) > abs(d.z) ? (d.x > 0 ? 0 : 1) : (d.z > 0 ? 2 : 3)) }
+            let sol = monde.bloc(x, y - 1, z), plant = stade(id) > 0
+            if plant && sol != B.terreau && sol != B.mousse { if t > averti { averti = t + 3; son(.refus); annonce("Ce plant veut de la terre", "Repique-le sur du terreau ou de la mousse.") } }
+            else if (!BLOQUE[id] || !gene(x, y, z)) && (ici == 0 || (ici == B.eau && !plant)) && partie.nb(id) > 0 && monde.pose(x, y, z, b) {
+                partie.retire(id); signaux.append(.matiere(MATIERES[id].son, "pose")); frappeMain(0.2)
+                if plant { var c = partie.cultures ?? [:]; c["\(x),\(y),\(z)"] = 0; partie.cultures = c }
+            }
             delaiPose = 0.2
         }
     }
@@ -246,7 +265,9 @@ public final class Jeu {
     }
     private func utilise(_ id: Int) {
         guard let o = OBJETS[id] else { return }; let q = joueur
-        if o.genre == .fruit { if partie.flamme >= partie.flammeMax { return }; partie.flamme = min(partie.flammeMax, partie.flamme + 35); partie.retire(id); son(.mange) }
+        if o.genre == .fruit { if partie.flamme >= partie.flammeMax { return }; partie.flamme = min(partie.flammeMax, partie.flamme + 35); partie.retire(id); son(.mange)
+            // Une fois sur deux, le noyau est bon à repiquer.
+            if alea() < 0.5 { partie.ajoute(B.fruitier); annonce("Tu gardes le noyau", "Un plant de fruit-voile : repique-le sur du terreau ou de la mousse.") } }
         guard o.genre == .plan else { return }
         let d = regard, ax = abs(d.x) > abs(d.z), dx = ax ? (d.x > 0 ? 1 : -1) : 0, dz = ax ? 0 : (d.z > 0 ? 1 : -1), x = bas(q.x), y = bas(q.y + 0.01), z = bas(q.z)
         var plan = passerelle(x + dx, y - 1, z + dz, dx, dz)
@@ -295,11 +316,50 @@ public final class Jeu {
     private func trouveInvite() -> String {
         if monde.vise(oeil, regard, 5)?.b == B.nid { return clarte < 0.35 ? "Dormir jusqu’à l’aube" : "Choisir ce nid comme refuge" }
         if let c = faune.proche(oeil, regard) { return c.geste }
-        if monde.vise(oeil, regard, 5)?.b == B.malle { return "Ouvrir la malle de brume" }
+        if let b = monde.vise(oeil, regard, 5)?.b {
+            if b == B.malle { return "Ouvrir la malle de brume" }
+            if b == B.etabli || b == B.atre { return "Façonner à l’\(b == B.etabli ? "établi" : "âtre")" }
+            if b == B.vantail { return "Ouvrir le vantail" }; if b == B.vantailOuvert { return "Fermer le vantail" }
+            if stade(b) == 3 { return "Cueillir" }
+        }
         if let p = phareProche, p.n >= 0, !partie.phares.contains(p.n) { return "Raviver le phare (\(partie.eclats) éclat\(partie.eclats > 1 ? "s" : "") sur \(p.cout))" }
         return ""
     }
+    /// Ce que rend une culture mûre.
+    private func moissonne(_ b: Int) {
+        if enBesace(b) == B.fruitier { partie.ajoute(O.fruit, 2) } else { partie.ajoute(B.voile, 3) }
+        merite(1); son(.ramasse)
+    }
+    /// Les cultures poussent seules : un stade toutes les 80 secondes, deux fois plus vite avec de l'eau à trois blocs, et moitié plus vite la nuit, quand la brume les abreuve.
+    private func pousse(_ dt: Double) {
+        guard var c = partie.cultures, !c.isEmpty else { return }
+        for (cle, p) in c {
+            let q = cle.split(separator: ",").compactMap { Int($0) }; guard q.count == 3, monde.charge(Double(q[0]), Double(q[2])) else { continue }
+            let b = monde.bloc(q[0], q[1], q[2]), st = stade(b)
+            if st == 0 { c.removeValue(forKey: cle); continue }
+            if st == 3 { continue }
+            var eau = false
+            for i in -3...3 { for k in -3...3 { for j in -1...0 where monde.bloc(q[0] + i, q[1] + j, q[2] + k) == B.eau { eau = true } } }
+            let n = p + dt / 80 * (eau ? 2 : 1) * (clarte < 0.3 ? 1.5 : 1)
+            if n >= 1 { monde.pose(q[0], q[1], q[2], b + 1); c[cle] = 0 } else { c[cle] = n }
+        }
+        partie.cultures = c
+    }
     public func interagit() {
+        if faune.proche(oeil, regard) == nil, let v = monde.vise(oeil, regard, 5) {
+            if v.b == B.etabli || v.b == B.atre { atelierOuvert = v.b; son(.ui); signaux.append(.malle); return }
+            // Un vantail s'ouvre et se ferme d'un geste, sur toute sa hauteur.
+            if v.b == B.vantail || v.b == B.vantailOuvert {
+                let n = v.b == B.vantail ? B.vantailOuvert : B.vantail
+                var y = v.y; while monde.bloc(v.x, y - 1, v.z) == v.b { y -= 1 }
+                while monde.bloc(v.x, y, v.z) == v.b { monde.pose(v.x, y, v.z, n); y += 1 }
+                if joueur.occupe(monde) { y -= 1; while monde.bloc(v.x, y, v.z) == n { monde.pose(v.x, y, v.z, v.b); y -= 1 }; son(.refus) } else { signaux.append(.matiere(.bois, "pose")) }
+                return
+            }
+            // Une culture mûre se cueille sans arracher le plant, qui repart du premier stade.
+            if stade(v.b) == 3 { moissonne(v.b); monde.pose(v.x, v.y, v.z, enBesace(v.b)); var c = partie.cultures ?? [:]; c["\(v.x),\(v.y),\(v.z)"] = 0; partie.cultures = c; annonce(enBesace(v.b) == B.fruitier ? "Deux fruits-voiles cueillis" : "Trois feuilles-voiles cueillies", "Le plant repart de lui-même."); return }
+            if stade(v.b) > 0 { annonce("Pas encore mûr", "Il pousse plus vite près de l’eau, et la nuit, quand la brume l’abreuve."); return }
+        }
         if faune.proche(oeil, regard) == nil, let v = monde.vise(oeil, regard, 5), v.b == B.malle { malleOuverte = "\(v.x),\(v.y),\(v.z)"; son(.ui); signaux.append(.malle); return }
         if let c = faune.proche(oeil, regard) {
             c.suit = 25
@@ -372,7 +432,15 @@ public final class Jeu {
 
     // MARK: braises, ateliers et malles
     /// Pose les trois ateliers devant le joueur, pour contrôler leur dessin.
-    public func exposeAteliers() { auPhare(phares[0]); joueur.z += 8; faune.vide(); menaces.vide(); let x = bas(joueur.x), z = bas(joueur.z) - 3; for (i, b) in [B.dalleTresse, B.etabli, B.atre, B.malle, B.dalleBrique].enumerated() { let px = x - 4 + i * 2; if let sol = monde.solSous(Double(px) + 0.5, joueur.y + 6, Double(z) + 0.5) { monde.pose(px, bas(sol + 0.01), z, b) } } }
+    public func exposeAteliers() {
+        auPhare(phares[0]); joueur.z += 8; faune.vide(); menaces.vide()
+        let x = bas(joueur.x), z = bas(joueur.z)
+        func rang(_ dz: Int, _ piles: [[Int]]) {
+            for (i, pile) in piles.enumerated() { let px = x - piles.count / 2 + i; if let s = monde.solSous(Double(px) + 0.5, joueur.y + 6, Double(z + dz) + 0.5) { for (h, b) in pile.enumerated() { monde.pose(px, Int(s) + h, z + dz, b) } } }
+        }
+        rang(-3, [[B.dalleTresse], [B.etabli], [B.atre], [B.malle], [B.dalleBrique], [B.table], [B.banc], [B.veilleuse], [B.fanal]])
+        rang(-5, [[B.gradinRoche + 3], [B.feuilletee, B.echelle], [B.palis], [B.palis], [B.vantail, B.vantail], [B.palis], [B.terreau, B.fruitier + 2], [B.terreau, B.lin + 2], [B.terreau, B.fruitier]])
+    }
     /// Ajoute des braises ; au passage d'un rang, la flamme grandit et se remplit.
     private func merite(_ n: Int) {
         let avant = partie.rang; partie.braises = (partie.braises ?? 0) + n
@@ -389,9 +457,12 @@ public final class Jeu {
     @discardableResult public func faconne(_ r: Recette) -> Bool { faisable(r) && partie.faconne(r) }
     /// Contenu de la malle ouverte, trié.
     public var contenuMalle: [(id: Int, n: Int)] { (malleOuverte.flatMap { partie.malles?[$0] } ?? [:]).sorted { $0.key < $1.key }.map { ($0.key, $0.value) } }
+    public var chargeMalle: Int { contenuMalle.reduce(0) { $0 + $1.n } }
     /// Dépose dans la malle ouverte tout ce que la besace contient de cet élément.
     public func range(_ id: Int) {
-        guard let k = malleOuverte, !partie.libre, id != B.eclat else { return }; let n = partie.nb(id); guard n > 0, partie.retire(id, n) else { return }
+        guard let k = malleOuverte, !partie.libre, id != B.eclat else { return }
+        // Une malle garde 120 pièces : on y dépose ce qui tient encore.
+        let n = min(partie.nb(id), Partie.capaciteMalle - chargeMalle); guard n > 0, partie.retire(id, n) else { son(.refus); return }
         var m = partie.malles ?? [:]; m[k, default: [:]][id, default: 0] += n; partie.malles = m
     }
     /// Reprend dans la besace tout ce que la malle ouverte contient de cet élément.

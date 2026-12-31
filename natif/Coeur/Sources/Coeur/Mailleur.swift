@@ -73,6 +73,7 @@ final class Mailleur {
                 let i = x + MB + (z + MB) * W + y * A, m = Int(b[i])
                 if m == 0 { continue }
                 if DEMI[m] { dalle(b, i, x, y, z, m, &opaque); yMin = min(yMin, y); yMax = max(yMax, y); continue }
+                if FACONNE[m] { piece(b, i, x, y, z, m, s, &opaque, &brins); yMin = min(yMin, y); yMax = max(yMax, y); continue }
                 let transp = !OPAQUE[m]
                 for f in 0..<6 {
                     let F = FACES[f], j = i + F.n, vo = Int(b[j])
@@ -129,6 +130,48 @@ final class Mailleur {
                 o.append(UInt8(u | (v << 1) | (3 << 2) | (dy > 0 ? 32 : 0)))
                 o.append(aspect); o.append(lc); o.append(lh); o.append(UInt8(f | (15 << 3)))
             }
+        }
+    }
+
+    /// Une pièce façonnée : ses boîtes, en huitièmes de bloc (bit 4 du coin : x et z sont en huitièmes, les bits 5 à 7 portent les huitièmes de y).
+    private func piece(_ b: UnsafePointer<UInt8>, _ i: Int, _ x: Int, _ y: Int, _ z: Int, _ m: Int, _ s: Int, _ o: inout [UInt8], _ brins: inout [Brin]) {
+        let lc = UInt8(Int(ciel[i]) * 25), lh = UInt8(Int(halo[i]) * 25)
+        if stade(m) > 0 { culture(m, x, y, z, ciel[i], halo[i], s, &brins); return }
+        guard let bs = boites(m, heurt: false, { Int(b[i + $0 + $1 * A + $2 * W]) }) else { return }
+        for q in bs {
+            let lo = [q.x0, q.y0, q.z0], hi = [q.x1, q.y1, q.z1]
+            for f in 0..<6 {
+                let F = FACES[f], N = [F.N.0, F.N.1, F.N.2], Tg = [F.T.0, F.T.1, F.T.2], Bi = [F.B.0, F.B.1, F.B.2]
+                // Une face plaquée contre un bloc plein ne se voit pas.
+                let e = N[0] != 0 ? 0 : N[1] != 0 ? 1 : 2
+                if (N[e] > 0 ? hi[e] == 8 : lo[e] == 0) && OPAQUE[Int(b[i + F.n])] { continue }
+                for c in 0..<4 {
+                    let u = c == 1 || c == 2 ? 1 : 0, v = c >= 2 ? 1 : 0
+                    var p = [0, 0, 0]
+                    for k in 0..<3 { let w: Int = Tg[k] * u + Bi[k] * v; if N[k] > 0 { p[k] = hi[k] } else if N[k] < 0 { p[k] = lo[k] } else { p[k] = lo[k] + (hi[k] - lo[k]) * w } }
+                    let yy = y * 8 + p[1]
+                    o.append(UInt8(x * 8 + p[0])); o.append(UInt8(yy / 8)); o.append(UInt8(z * 8 + p[2]))
+                    let coin: Int = u + v * 2 + 12 + 16 + (yy % 8) * 32
+                    o.append(UInt8(coin))
+                    o.append(UInt8(q.aspect)); o.append(lc); o.append(lh); o.append(UInt8(f | (15 << 3)))
+                }
+            }
+        }
+    }
+    /// Une culture : quelques tiges qui s'allongent à chaque stade, et des bourgeons de la couleur du fruit quand elle est mûre.
+    private func culture(_ m: Int, _ x: Int, _ y: Int, _ z: Int, _ c: UInt8, _ h: UInt8, _ s: Int, _ o: inout [Brin]) {
+        let st = stade(m), k = Double(c) / 10
+        func ajoute(_ p: SIMD3<Double>, _ souple: Double, _ mt: Int, _ al: Double) {
+            func e(_ v: Double) -> Int16 { Int16(max(-32000, min(32000, v * 256))) }
+            o.append(Brin(x: e(p.x), y: e(p.y), z: e(p.z), souple: UInt16(souple * 255), matiere: UInt8(mt), ciel: UInt8(k * 250), halo: h * 25, alea: UInt8(al * 255)))
+        }
+        for n in 0..<(4 + st * 3) {
+            func r(_ q: Int) -> Double { hash(s &+ 91 &+ q, x &* 5 &+ n, y, z &* 3) }
+            let base = SIMD3(Double(x) + 0.12 + r(1) * 0.76, Double(y), Double(z) + 0.12 + r(2) * 0.76), a = r(3) * 6.283
+            let cote = SIMD3(cos(a), 0, sin(a)), ht = (0.14 + r(4) * 0.1) * Double(st) + 0.1, l = 0.03 + 0.012 * Double(st)
+            let som = base + SIMD3(-sin(a) * 0.1, ht, cos(a) * 0.1)
+            ajoute(base - cote * l, 0, B.mousse, r(5)); ajoute(base + cote * l, 0, B.mousse, r(5)); ajoute(som, 1, st == 3 ? m : B.voile, r(5))
+            if st == 3 && n % 2 == 0 { ajoute(som - cote * 0.07, 1, m, 1); ajoute(som + cote * 0.07, 1, m, 1); ajoute(som + SIMD3(0, 0.14, 0), 1, m, 1) }
         }
     }
 

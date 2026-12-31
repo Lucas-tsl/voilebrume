@@ -19,10 +19,15 @@ public protocol Milieu {
     func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool
     func eau(_ x: Double, _ y: Double, _ z: Double) -> Bool
     func estSouffleur(_ x: Double, _ y: Double, _ z: Double) -> Bool
-    /// La case ne contient-elle qu'un demi-bloc, posé au fond ?
-    func demi(_ x: Int, _ y: Int, _ z: Int) -> Bool
+    /// Les boîtes qui arrêtent le joueur dans cette case, ou nil si elle est ordinaire (pleine ou vide, selon `solide`).
+    func boites(_ x: Int, _ y: Int, _ z: Int) -> [Pave]?
+    /// Peut-on grimper ici ?
+    func grimpe(_ x: Double, _ y: Double, _ z: Double) -> Bool
 }
-public extension Milieu { func demi(_ x: Int, _ y: Int, _ z: Int) -> Bool { false } }
+public extension Milieu {
+    func boites(_ x: Int, _ y: Int, _ z: Int) -> [Pave]? { nil }
+    func grimpe(_ x: Double, _ y: Double, _ z: Double) -> Bool { false }
+}
 
 /// Un fil de calcul, avec son générateur et son mailleur.
 private final class Ouvrier: @unchecked Sendable {
@@ -71,11 +76,15 @@ public final class Monde: Milieu {
         return Int(b[idx(x - p.cx * T, y, z - p.cz * T)])
     }
     public func solide(_ x: Int, _ y: Int, _ z: Int) -> Bool { BLOQUE[bloc(x, y, z)] }
-    public func demi(_ x: Int, _ y: Int, _ z: Int) -> Bool { DEMI[bloc(x, y, z)] }
+    public func boites(_ x: Int, _ y: Int, _ z: Int) -> [Pave]? {
+        let b = bloc(x, y, z)
+        return DEMI[b] || FACONNE[b] ? Coeur.boites(b, heurt: true) { self.bloc(x + $0, y + $1, z + $2) } : nil
+    }
+    public func grimpe(_ x: Double, _ y: Double, _ z: Double) -> Bool { bloc(bas(x), bas(y), bas(z)) == B.echelle }
     public func eau(_ x: Double, _ y: Double, _ z: Double) -> Bool { bloc(bas(x), bas(y), bas(z)) == B.eau }
     public func estSouffleur(_ x: Double, _ y: Double, _ z: Double) -> Bool { bloc(bas(x), bas(y), bas(z)) == B.souffleur }
     /// Pour les monstres, le rideau de brume et l'eau sont des murs.
-    func mur(_ x: Int, _ y: Int, _ z: Int) -> Bool { bloc(x, y, z) != 0 }
+    func mur(_ x: Int, _ y: Int, _ z: Int) -> Bool { let b = bloc(x, y, z); return b != 0 && stade(b) == 0 }
     public func charge(_ x: Double, _ z: Double) -> Bool { parc(bas(x), bas(z))?.blocs != nil }
     /// Un plafond opaque se trouve-t-il au-dessus ?
     public func couvert(_ x: Double, _ y: Double, _ z: Double) -> Bool {
@@ -83,13 +92,13 @@ public final class Monde: Milieu {
     }
     /// Une lumière de sécurité (lanterne, cœur de phare) brille-t-elle à moins de r blocs ?
     func eclaire(_ x: Double, _ y: Double, _ z: Double, _ r: Int) -> Bool {
-        for i in -r...r { for k in -r...r { for j in -4...5 { let b = bloc(bas(x) + i, bas(y) + j, bas(z) + k); if b == B.lanterne || b == B.coeurVif { return true } } } }
+        for i in -r...r { for k in -r...r { for j in -4...5 { let b = bloc(bas(x) + i, bas(y) + j, bas(z) + k); if b == B.lanterne || b == B.coeurVif || b == B.fanal { return true } } } }
         return false
     }
     /// Premier sol sous un point, ou nil au-dessus du vide.
     public func solSous(_ x: Double, _ y: Double, _ z: Double) -> Double? {
         var k = min(H - 1, bas(y)); let fx = bas(x), fz = bas(z)
-        while k > 0 { let b = bloc(fx, k, fz); if OPAQUE[b] { return Double(k + 1) }; if DEMI[b] { return Double(k) + 0.5 }; k -= 1 }
+        while k > 0 { let b = bloc(fx, k, fz); if OPAQUE[b] { return Double(k + 1) }; if DEMI[b] { return Double(k) + 0.5 }; if b >= B.gradinTresse && b < B.palis || b == B.table { return Double(k + 1) }; k -= 1 }
         return nil
     }
 

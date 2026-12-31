@@ -120,6 +120,10 @@ import UniformTypeIdentifiers
         print("visé :", c.map { nomDe($0.b) } ?? "rien"); verifie(c.map { s.jeu.monde.bloc($0.x, $0.y, $0.z) == 0 } ?? false, "le clic maintenu creuse"); verifie(!s.jeu.partie.contenu.isEmpty, "la récolte arrive dans la besace")
         touche(18, true); s.jeu.partie.choix = 0; let n = s.jeu.partie.nb(s.jeu.partie.actif); s.jeu.tourne(0, -0.5); await attends(0.3); souris(.rightMouseDown); await attends(0.4); souris(.rightMouseUp); verifie(s.jeu.partie.nb(s.jeu.partie.actif) < n, "le clic droit pose")
         touche(14, true); touche(14, false); await attends(0.5); verifie(s.ecran == .sac, "E ouvre la besace"); await image("ecran-4-besace"); touche(53, true); touche(53, false); verifie(s.ecran == .jeu, "Échap referme la besace")
+        // Une besace garnie, puis l'établi et la malle, pour juger les écrans.
+        for (b, n) in [(B.tresse, 30), (B.ruban, 12), (B.cuivre, 6), (B.feuilletee, 20), (B.voile, 9), (B.ambre, 3), (O.fruit, 3), (O.dia1, 1), (O.lame1, 1), (O.mante1, 1), (O.capuchon, 1), (B.gradinRoche, 4), (B.fruitier, 2)] { s.jeu.partie.ajoute(b, n) }
+        s.jeu.atelierOuvert = B.etabli; s.ecran = .sac; await attends(0.6); await image("ecran-4b-etabli"); s.joue()
+        s.jeu.malleOuverte = "0,0,0"; s.jeu.range(B.feuilletee); s.jeu.range(B.ambre); s.ecran = .sac; await attends(0.6); await image("ecran-4c-malle"); s.jeu.reprend(B.feuilletee); s.jeu.reprend(B.ambre); s.joue()
         await attends(0.2); touche(53, true); touche(53, false); await attends(0.5); verifie(s.ecran == .pause, "Échap met en pause"); await image("ecran-5-pause"); s.ecran = .reglages(true); await attends(0.4); await image("ecran-6-reglages")
         print("mesures :", s.tableau.mesures.replacingOccurrences(of: "\n", with: ", ")); s.quitte(); verifie(s.parties.contains { $0.nom == "Parcours" }, "la partie est sauvegardée"); await attends(1); await image("ecran-7-titre-avec-partie")
         for p in s.parties where p.nom == "Parcours" { s.efface(p) }; exit(fautes == 0 ? 0 : 1)

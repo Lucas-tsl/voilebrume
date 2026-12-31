@@ -61,9 +61,9 @@ final class Moteur {
 
         let tx = Textures(), n = Textures.cote
         func couche(_ o: [UInt8], _ f: MTLPixelFormat) -> MTLTexture {
-            let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: n, height: n, mipmapped: true); t.textureType = .type2DArray; t.arrayLength = NB * Textures.faces
+            let t = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: n, height: n, mipmapped: true); t.textureType = .type2DArray; t.arrayLength = NT * Textures.faces
             let r = d.makeTexture(descriptor: t)!
-            o.withUnsafeBytes { b in for k in 0..<NB * Textures.faces { r.replace(region: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0, slice: k, withBytes: b.baseAddress! + k * n * n * 4, bytesPerRow: n * 4, bytesPerImage: n * n * 4) } }
+            o.withUnsafeBytes { b in for k in 0..<NT * Textures.faces { r.replace(region: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0, slice: k, withBytes: b.baseAddress! + k * n * n * 4, bytesPerRow: n * 4, bytesPerImage: n * n * 4) } }
             return r
         }
         couleurs = couche(tx.couleur, .rgba8Unorm_srgb); reliefs = couche(tx.relief, .rgba8Unorm); icones = tx.couleur
@@ -77,7 +77,7 @@ final class Moteur {
         cube = d.makeBuffer(length: NB * 192, options: .storageModeShared)!
         let cp = cube.contents().bindMemory(to: UInt8.self, capacity: NB * 192)
         for m in 0..<NB { for f in 0..<6 { for c in 0..<4 { let u = c == 1 || c == 2 ? 1 : 0, v = c >= 2 ? 1 : 0, o = m * 192 + f * 32 + c * 8, (N, T, B) = F[f]
-            for e in 0..<3 { cp[o + e] = UInt8((N[e] > 0 ? 1 : 0) + T[e] * u + B[e] * v) }; cp[o + 3] = UInt8(u | v << 1 | 12); cp[o + 4] = UInt8(m); cp[o + 5] = 250; cp[o + 6] = 0; cp[o + 7] = UInt8(f | 15 << 3) } } }
+            for e in 0..<3 { cp[o + e] = UInt8((N[e] > 0 ? 1 : 0) + T[e] * u + B[e] * v) }; cp[o + 3] = UInt8(u | v << 1 | 12); cp[o + 4] = UInt8(apparence(m)); cp[o + 5] = 250; cp[o + 6] = 0; cp[o + 7] = UInt8(f | 15 << 3) } } }
         formes = Forme.allCases.map { let s = Moteur.maille($0); return (d.makeBuffer(bytes: s, length: s.count * 4, options: .storageModeShared)!, s.count / 6) }
         indices = d.makeBuffer(length: 4, options: .storageModeShared)!
         assureIndices(1 << 15)
@@ -214,7 +214,7 @@ final class Moteur {
             e.setViewport(MTLViewport(originX: 0, originY: 0, width: Double(taille.0), height: Double(taille.1), znear: 0, zfar: 0.02)); e.setDepthStencilState(prof)
             var m = j.main(); for k in m.par.indices { for i in m.par[k].indices { m.par[k][i].m = pose * m.par[k][i].m } }
             e.setRenderPipelineState(pPiece); serie(e, charge(m, 12), claires: false)
-            let id = j.partie.actif; if id > 0 && id < NB { var q = pose * j.repereMain * .t(0.02, 0, 0) * .ry(0.55) * .rx(0.1) * .e(0.27, estDalle(id) ? 0.135 : 0.27, 0.27); e.setRenderPipelineState(pBlocMain); e.setCullMode(.back); e.setVertexBuffer(cube, offset: apparence(id) * 192, index: 0); e.setVertexBytes(&q, length: 64, index: 2); e.drawIndexedPrimitives(type: .triangle, indexCount: 36, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0) }
+            let id = j.partie.actif; if id > 0 && id < NB { var q = pose * j.repereMain * .t(0.02, 0, 0) * .ry(0.55) * .rx(0.1) * .e(0.27, estDalle(id) ? 0.135 : 0.27, 0.27); e.setRenderPipelineState(pBlocMain); e.setCullMode(.back); e.setVertexBuffer(cube, offset: id * 192, index: 0); e.setVertexBytes(&q, length: 64, index: 2); e.drawIndexedPrimitives(type: .triangle, indexCount: 36, indexType: .uint32, indexBuffer: indices, indexBufferOffset: 0) }
         }
         e.endEncoding()
         // 3. Halo
