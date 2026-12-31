@@ -15,7 +15,7 @@ import { Decor, U, embrume, materiauxBlocs, pastilles, peintTextures } from './r
 import { Main, batit, iconesObjets, passerelle, refuge } from './outils';
 import { Sac } from './sac';
 import { type Mode, type Partie, efface, garde, gardeReglages, lisReglages, liste, nouvelle } from './sauvegarde';
-import { BIOMES, type Phare } from './worldgen';
+import { BIOMES, H, type Phare } from './worldgen';
 
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
 const el = (tag: string, props: Record<string, any> = {}, ...enfants: (Node | string)[]) => {
@@ -136,7 +136,7 @@ function objectif() {
   const { partie: p, sac } = jeu, reste = 5 - p.phares.length, d = sac.diapason().palier, lame = [O.LAME1, O.LAME2, O.LAME3, O.PIQUE].some((o) => sac.nb(o) > 0), e = nomTouche('KeyE');
   const guide = sac.libre || p.phares.length ? '' : d < 1 ? (sac.nb(B.RUBAN) < 3 ? 'Récolte du bois-ruban sur un tronc' : sac.nb(B.FEUILLETEE) < 3 ? 'Creuse sous le terreau pour trouver de la roche feuilletée' : `Façonne un diapason de roche dans ta besace (${e})`)
     : p.hostile && !lame ? `Façonne un éventail pour te défendre (${e})` : d < 2 ? 'Descends dans une grotte chercher du cuivre-chant' : 'Rassemble des éclats et rejoins un phare endormi';
-  $('#but').textContent = guide || (reste ? `${p.phares.length} phare${p.phares.length > 1 ? 's' : ''} sur 5 ravivé${p.phares.length > 1 ? 's' : ''}` : 'L’archipel est éveillé');
+  $('#but').textContent = guide || (reste ? `${p.phares.length} phare${p.phares.length > 1 ? 's' : ''} sur 5 ravivé${p.phares.length > 1 ? 's' : ''}` : 'Le pays est éveillé');
 }
 function capture() { if (!ESSAI) void (toile.requestPointerLock() as any)?.catch?.(() => {}); }
 function joue() { etat = 'jeu'; ecran.replaceChildren(); hud.hidden = false; toile.focus(); majCeinture(); majFlamme(); capture(); }
@@ -147,30 +147,31 @@ async function titre() {
   let ps: Partie[] = [];
   try { ps = await liste(); } catch (e) { console.error(e); }
   const page = el('div', { className: 'titre' }, el('h1', { textContent: 'Voilebrume' }),
-    el('p', { textContent: 'Des îles dérivent au-dessus d’une mer de brume. Leurs phares se sont endormis. Creuse, bâtis, plane, et ravive-les.' }));
+    el('p', { textContent: 'Un vaste pays de forêts, de crêtes et de grottes, dont les phares se sont endormis. Récolte, bâtis, défends-toi et ravive-les.' }));
   if (ps.length) page.append(el('div', { className: 'parties' }, ...ps.map((p) => {
     const suppr = el('button', { className: 'sobre', textContent: 'Supprimer' });
     suppr.onclick = async () => { if (suppr.textContent === 'Supprimer') { suppr.textContent = 'Confirmer ?'; return; } await efface(p.id); void titre(); };
     const go = el('button', { className: 'sobre' }, p.nom, el('small', { textContent: `${p.mode === 'atelier' ? 'Atelier libre' : p.hostile ? 'Voyage' : 'Voyage paisible'}, ${p.phares.length} phare${p.phares.length > 1 ? 's' : ''} sur 5, ${Math.max(1, Math.round(p.temps / 60))} min de jeu` }));
     go.onclick = () => void lance(p);
+    if (p.monde !== 2) { (go as HTMLButtonElement).disabled = true; go.lastElementChild!.textContent = 'Créée avec l’ancienne version, celle des îles : elle ne s’ouvre plus ici.'; }
     return el('div', { className: 'partie' }, go, suppr);
   })));
-  const n = el('button', { textContent: 'Nouvel archipel' }), r = el('button', { className: 'sobre', textContent: 'Réglages' });
+  const n = el('button', { textContent: 'Nouveau monde' }), r = el('button', { className: 'sobre', textContent: 'Réglages' });
   n.onclick = creation; r.onclick = () => pageReglages(titre);
   page.append(el('div', { className: 'rang' }, n, r));
   if ((window as any).bureau) { const q = el('button', { className: 'sobre', textContent: 'Quitter' }); q.onclick = () => window.close(); page.lastElementChild!.append(q); }
   ecran.replaceChildren(page);
 }
 function creation() {
-  const nom = el('input', { type: 'text', value: 'Mon archipel', maxLength: 32 }) as HTMLInputElement;
+  const nom = el('input', { type: 'text', value: 'Mon pays', maxLength: 32 }) as HTMLInputElement;
   const gr = el('input', { type: 'text', placeholder: 'Au hasard', maxLength: 40 }) as HTMLInputElement;
   const bouton = (mode: Mode, hostile: boolean, t: string, d: string, c = 'sobre') => {
     const b = el('button', { className: c }, t, el('small', { textContent: d }));
-    b.onclick = () => void lance(nouvelle(nom.value.trim() || 'Mon archipel', gr.value.trim() ? graine(gr.value.trim()) : crypto.getRandomValues(new Uint32Array(1))[0], mode, hostile));
+    b.onclick = () => void lance(nouvelle(nom.value.trim() || 'Mon pays', gr.value.trim() ? graine(gr.value.trim()) : crypto.getRandomValues(new Uint32Array(1))[0], mode, hostile));
     return b;
   };
   const ret = el('button', { className: 'sobre', textContent: 'Retour' }); ret.onclick = () => void titre();
-  ecran.replaceChildren(el('div', { className: 'fond' }, el('div', { className: 'panneau etroit' }, el('h2', { textContent: 'Nouvel archipel' }),
+  ecran.replaceChildren(el('div', { className: 'fond' }, el('div', { className: 'panneau etroit' }, el('h2', { textContent: 'Nouveau monde' }),
     el('label', {}, 'Nom', nom), el('label', {}, 'Graine du monde (facultatif)', gr),
     el('div', { className: 'modes' }, bouton('voyage', true, 'Partir en voyage', 'Récolte, façonne et défends-toi. Des menaces rôdent dans les grottes et la nuit.', ''),
       bouton('voyage', false, 'Voyage paisible', 'La même aventure, sans menaces.'), bouton('atelier', false, 'Atelier libre', 'Toutes les matières et tous les objets, sans limite.')), ret)));
@@ -179,7 +180,7 @@ function creation() {
 async function lance(p: Partie) {
   audio.reveille(); etat = 'charge'; ouvre(p);
   const barre = el('i');
-  ecran.replaceChildren(el('div', { className: 'charge' }, el('h2', { textContent: 'Les îles se lèvent' }), el('div', {}, barre)));
+  ecran.replaceChildren(el('div', { className: 'charge' }, el('h2', { textContent: 'Le pays s’éveille' }), el('div', {}, barre)));
   const j = jeu!;
   await new Promise<void>((ok) => {
     const f = () => { if (jeu !== j) return; const a = j.monde.avancement(j.joueur.x, j.joueur.z, 2); barre.style.width = `${a * 100}%`; if (a >= 1) ok(); else setTimeout(f, 60); };
@@ -252,10 +253,10 @@ function interagit() {
   }
   const p = phareProche(j);
   if (!p || p.n < 0 || j.partie.phares.includes(p.n)) return;
-  if (j.partie.eclats < p.cout) { audio.un('refus'); annonce(`Il manque ${p.cout - j.partie.eclats} éclat${p.cout - j.partie.eclats > 1 ? 's' : ''} de lueur`, 'On les trouve en surface, dans les grottes, sous les îles, ou auprès des dodelines.'); return; }
+  if (j.partie.eclats < p.cout) { audio.un('refus'); annonce(`Il manque ${p.cout - j.partie.eclats} éclat${p.cout - j.partie.eclats > 1 ? 's' : ''} de lueur`, 'On les trouve en surface, dans les grottes, ou auprès des dodelines.'); return; }
   j.partie.eclats -= p.cout; j.partie.phares.push(p.n); j.monde.pose(p.x, p.y, p.z, B.COEUR_VIF);
   j.faisceaux.set(p.n, faisceau(p)); audio.phare(); audio.couches = j.partie.phares.length; majCeinture(); void sauve();
-  if (j.partie.phares.length === 5) annonce('L’archipel s’éveille', 'Les cinq phares brillent. Cette nuit, regarde le ciel.');
+  if (j.partie.phares.length === 5) annonce('Le pays s’éveille', 'Les cinq phares brillent. Cette nuit, regarde le ciel.');
   else annonce('Un phare se ravive', 'Une nouvelle voix rejoint la musique. Tu reviendras ici si la brume t’emporte.');
 }
 const voileBlanc = () => { const v = $('#voile'); v.hidden = false; v.style.animation = 'none'; void v.offsetWidth; v.style.animation = ''; };
@@ -292,7 +293,7 @@ function vaincu(m: Menace) {
   if (Math.random() < m.f.butin[1]) { j.sac.ajoute(m.f.butin[0]); audio.un('eclat'); majCeinture(); }
 }
 const pare = () => appui.pose && OBJETS[jeu?.sac.actif ?? 0]?.genre === 'lame';
-let recharge = 0, avertiPalier = 0;
+let dernierBiome = -99, recharge = 0, avertiPalier = 0;
 /** Clic droit avec un objet en main. */
 function utilise(j: Jeu, id: number) {
   const o = OBJETS[id], q = j.joueur;
@@ -345,7 +346,7 @@ function agit(dt: number, j: Jeu) {
         if (U.uTemps.value > avertiPalier) { avertiPalier = U.uTemps.value + 4; audio.un('refus'); annonce('Trop dur pour ton outil', `Il faut un ${m.palier === 1 ? 'diapason de roche' : 'diapason de cuivre'} pour l’extraire.`); }
       } else creuse.p += dt / (j.sac.libre ? Math.min(0.12, m.durete) : (m.durete * (m.son === 'pierre' && !dia.palier ? 1.6 : 1)) / dia.vitesse); prog = Math.min(1, creuse.p);
       if (creuse.p >= 1) {
-        j.monde.pose(v.x, v.y, v.z, 0); audio.matiere(m.son, 'casse'); eclabousse(v.x, v.y, v.z, v.b);
+        j.monde.creuse(v.x, v.y, v.z); audio.matiere(m.son, 'casse'); eclabousse(v.x, v.y, v.z, v.b);
         j.sac.ajoute(v.b); if (v.b === B.VOILE && Math.random() < 0.22) { j.sac.ajoute(O.FRUIT); audio.un('mange'); }
         if (v.b === B.ECLAT) audio.un('eclat'); creuse = { k: '', p: 0 }; majCeinture();
       }
@@ -361,7 +362,7 @@ function agit(dt: number, j: Jeu) {
   else if (v && delaiPose <= 0 && j.sac.actif) {
     const [x, y, z] = [v.x + v.n[0], v.y + v.n[1], v.z + v.n[2]], q = j.joueur, b = j.sac.actif;
     const gene = x + 1 > q.x - LARG && x < q.x + LARG && z + 1 > q.z - LARG && z < q.z + LARG && y + 1 > q.y && y < q.y + HAUT;
-    if (!gene && !j.monde.bloc(x, y, z) && j.sac.nb(b) > 0 && j.monde.pose(x, y, z, b)) { j.sac.retire(b); audio.matiere(MATIERES[b].son, 'pose'); majCeinture(); }
+    if (!gene && [0, B.EAU].includes(j.monde.bloc(x, y, z)) && j.sac.nb(b) > 0 && j.monde.pose(x, y, z, b)) { j.sac.retire(b); audio.matiere(MATIERES[b].son, 'pose'); majCeinture(); }
     delaiPose = 0.2;
   }
 }
@@ -420,7 +421,8 @@ function boucle(t: number) {
   U.uTemps.value += dt;
   if (j.demo) {
     const p = j.phares[0], a = U.uTemps.value * 0.035 + 0.6;
-    cam.position.set(p.x + Math.cos(a) * 44, p.y + 15, p.z + Math.sin(a) * 44); cam.lookAt(p.x, p.y - 3, p.z);
+    const X = p.x + Math.cos(a) * 46, Z = p.z + Math.sin(a) * 46, sol = Math.max(...[0, 0.2, 0.4].map((k) => j.monde.gen.haut(Math.floor(X + (p.x - X) * k), Math.floor(Z + (p.z - Z) * k))));
+    cam.position.set(X, cam.position.y + (Math.min(H + 12, Math.max(p.y + 16, sol + 14)) - cam.position.y) * Math.min(1, dt * 1.5), Z); cam.lookAt(p.x, p.y - 2, p.z);
     main.groupe.visible = false; j.partie.heure = 0.045; j.faune.actualise(U.uTemps.value, dt, { x: p.x, y: p.y, z: p.z });
   } else {
     const q = j.joueur, p = j.partie;
@@ -433,7 +435,7 @@ function boucle(t: number) {
       if (q.evenement === 'saute') audio.un('saut');
       if (q.evenement === 'atterrit') audio.un('atterrit');
       if (q.auSol && q.marche - SONS_PAS.t > 2.1) { SONS_PAS.t = q.marche; const b = j.monde.bloc(Math.floor(q.x), Math.floor(q.y - 0.5), Math.floor(q.z)); if (b) audio.matiere(MATIERES[b].son, 'pas'); }
-      if (q.y < U.uBrumeY.value - 1) { rentre('La brume te rejette', 'La chute a entamé ta flamme.'); if (!j.sac.libre) { p.flamme = Math.max(10, p.flamme - 20); j.repit = 4; majFlamme(); } }
+      if (q.y < -4) { rentre('La brume te rejette', 'La chute a entamé ta flamme.'); if (!j.sac.libre) { p.flamme = Math.max(10, p.flamme - 20); j.repit = 4; majFlamme(); } }
       j.menaces.actualise(U.uTemps.value, dt, q, U.uJour.value < 0.3, p.hostile);
       if (p.flamme < 100 && (j.repit -= dt) <= 0) { const a = Math.ceil(p.flamme); p.flamme = Math.min(100, p.flamme + dt * 3); if (Math.ceil(p.flamme) !== a) majFlamme(); }
       j.faune.actualise(U.uTemps.value, dt, q);
@@ -450,8 +452,8 @@ function boucle(t: number) {
         boussole(j);
         const c = j.faune.proche(cam.position, regard()), ph = phareProche(j), f = nomTouche('KeyF');
         const nv = j.monde.vise(cam.position, regard(), 5)?.b === B.NID; $('#invite').textContent = nv ? `${f} : ${U.uJour.value < 0.35 ? 'dormir jusqu’à l’aube' : 'choisir ce nid comme refuge'}` : c ? `${f} : saluer le ${c.nom.toLowerCase()}`.replace('le dodeline', 'la dodeline') : ph && ph.n >= 0 && !p.phares.includes(ph.n) ? `${f} : raviver le phare (${p.eclats} éclat${p.eclats > 1 ? 's' : ''} sur ${ph.cout})` : '';
-        const s = j.monde.gen.sol(Math.floor(q.x), Math.floor(q.z)), k = s ? `${s.ile.ci},${s.ile.cj}` : ilePrec;
-        if (s && q.auSol && k !== ilePrec) { if (ilePrec) annonce(BIOMES[s.ile.biome]); ilePrec = k; }
+        const s = j.monde.gen.sol(Math.floor(q.x), Math.floor(q.z)), k = String(s.biome);
+        if (q.auSol && k !== ilePrec && U.uTemps.value > dernierBiome + 20) { if (ilePrec) annonce(BIOMES[s.biome]); ilePrec = k; dernierBiome = U.uTemps.value; }
         if (performance.now() - dernierNom > 1800) $('#nom').style.opacity = '0';
         const mz = $('#mesures'); if (!mz.hidden) mz.textContent = `${fps.toFixed(0)} images/s\n${rendu.info.render.triangles} triangles\n${q.x.toFixed(1)} ${q.y.toFixed(1)} ${q.z.toFixed(1)}\ngraine ${p.graine}`;
       }
@@ -459,7 +461,7 @@ function boucle(t: number) {
   }
   poussiere(dt);
   for (const f of j.faisceaux.values()) { f.children[1].rotation.set(Math.sin(U.uTemps.value) * 0.3, U.uTemps.value, 0); }
-  U.uBrumeY.value = 6 + Math.sin(U.uTemps.value * 0.1) * 0.5;
+  $('#onde').hidden = j.demo || !j.monde.eau(cam.position.x, cam.position.y, cam.position.z);
   j.monde.actualise(j.demo ? j.phares[0].x : j.joueur.x, j.demo ? j.phares[0].z : j.joueur.z);
   decor.actualise(j.partie.heure, cam.position, j.partie.phares.length / 5); audio.nuit = 1 - U.uJour.value;
   rendu.info.autoReset = false; rendu.info.reset();

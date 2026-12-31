@@ -11,6 +11,6 @@ self.onmessage = (e: MessageEvent) => {
     envoie({ t: 'gen', k: d.k, blocs }, [blocs.buffer]);
   } else if (d.t === 'maille') {
     const r = maille(d.blocs);
-    envoie({ t: 'maille', k: d.k, v: d.v, ...r }, [r.opaque.buffer, r.clair.buffer]);
+    envoie({ t: 'maille', k: d.k, v: d.v, ...r }, [r.opaque.buffer, r.profond.buffer, r.clair.buffer]);
   }
 };

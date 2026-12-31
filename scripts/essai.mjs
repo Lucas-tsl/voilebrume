@@ -17,7 +17,7 @@ try {
   await page.addInitScript(() => { if (!localStorage.reglages) localStorage.reglages = JSON.stringify({ nettete: 0.75, portee: 5 }); });
   await page.goto(`http://localhost:${port}/?essai`);
   await page.waitForTimeout(quoi === 'gestes' ? 7000 : 300); if (quoi === 'gestes') await photo('01-titre');
-  await page.click('text=Nouvel archipel'); await page.fill('input >> nth=1', 'brise'); await photo('02-creation');
+  await page.click('text=Nouveau monde'); await page.fill('input >> nth=1', 'brise'); await photo('02-creation');
   await page.click(quoi === 'combat' ? 'text=Partir en voyage' : 'text=Voyage paisible');
   await page.waitForFunction(() => window.essai.etat() === 'jeu', null, { timeout: 90000 });
   if (quoi === 'gestes') {
@@ -54,8 +54,8 @@ try {
   await page.waitForFunction(() => essai.jeu().joueur.plane, null, { timeout: 30000 }); await page.waitForTimeout(3500); await photo('07-vol');
   ok('le souffleur lance en vol plané', true);
   await page.keyboard.up('Space'); await page.keyboard.up('KeyW');
-  await J(() => { essai.jeu().joueur.y = 2; });
-  await page.waitForFunction(() => essai.jeu().joueur.y > 20, null, { timeout: 20000 }); ok('la brume ramène au phare', true);
+  await J(() => { essai.jeu().joueur.y = -10; });
+  await page.waitForFunction(() => essai.jeu().joueur.y > 20, null, { timeout: 20000 }); ok('une chute hors du monde ramène au phare', true);
   } else if (quoi === 'combat') {
   await J(() => { const j = essai.jeu(); j.menaces.peuple = () => {}; }); // apparitions pilotées par l'essai
   const face = (s, d) => J(([s, d]) => { const j = essai.jeu(), q = j.joueur; j.menaces.vide(); j.lacet = 0; j.tangage = -0.25; const z = q.z - d, y = j.monde.solSous(q.x, q.y + 4, z); j.menaces.nait(s, q.x, y, z); }, [s, d]);
@@ -90,7 +90,7 @@ try {
   const fin = await attend(() => essai.jeu().partie.eclats === 3); if (!fin) console.log(await J(() => { const j = essai.jeu(), m = j.menaces.liste[0]; return JSON.stringify({ e: essai.etat(), f: j.partie.flamme, ec: j.partie.eclats, inv: j.invul, q: [j.joueur.x, j.joueur.y, j.joueur.z], m: m && [m.sorte, m.x, m.y, m.z, m.eveil, m.arme] }); }));
   ok("s'éteindre ramène au nid, avec la moitié des éclats", fin && await J(() => { const j = essai.jeu(); return Math.hypot(j.joueur.x - j.partie.nid[0], j.joueur.z - j.partie.nid[2]) < 2; }));
   // Grotte réelle, avec apparitions naturelles.
-  await J(() => { const j = essai.jeu(), i = j.phares[0].ile; delete j.menaces.peuple; j.menaces.vide(); j.sac.ajoute(essai.O.PIQUE); j.partie.ceinture[1] = essai.O.PIQUE; j.partie.choix = 1; j.partie.flamme = 100; j.invul = 999; essai.majCeinture(); let y = i.alt - 25; while (j.monde.solide(i.x, y - 1, i.z)) y++; Object.assign(j.joueur, { x: i.x + .5, y, z: i.z + .5 }); while (j.joueur.occupe(j.monde)) j.joueur.y++; j.tangage = 0; j.lacet = 1; });
+  await J(() => { const j = essai.jeu(), i = j.phares[0].ile; delete j.menaces.peuple; j.menaces.vide(); j.sac.ajoute(essai.O.PIQUE); j.partie.ceinture[1] = essai.O.PIQUE; j.partie.choix = 1; j.partie.flamme = 100; j.invul = 999; essai.majCeinture(); let y = 4; while (!(j.monde.solide(i.x, y - 1, i.z) && !j.monde.solide(i.x, y, i.z) && !j.monde.solide(i.x, y + 1, i.z))) y++; Object.assign(j.joueur, { x: i.x + .5, y, z: i.z + .5 }); while (j.joueur.occupe(j.monde)) j.joueur.y++; j.tangage = 0; j.lacet = 1; });
   ok('des menaces apparaissent dans les grottes', await J(() => { const j = essai.jeu(); let n = 0; for (let i = 0; i < 600; i++) { j.menaces.actualise(i * .05, .05, j.joueur, false, true); n = Math.max(n, j.menaces.liste.length); } console.log('max', n); return n > 0; })); await page.waitForTimeout(600); await photo('14-grotte');
   } else {
   await J(() => { const j = essai.jeu(), p = j.phares[0]; j.monde.pose(p.x + 3, p.y, p.z, essai.B.LANTERNE); });
@@ -101,10 +101,21 @@ try {
   await page.waitForFunction(() => window.essai.etat() === 'jeu', null, { timeout: 90000 });
   ok('la partie est relue à l’identique', (await J(() => JSON.stringify(essai.jeu().partie.modifs))) === modifs);
   await page.keyboard.press('Escape'); await photo('09-pause');
-  for (const [k, nom] of [[1, 'salines'], [2, 'corail'], [3, 'orgues'], [0, 'prairie']]) {
-    await J(() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Reprendre'); b?.click(); });
-    await J((k) => { const j = essai.jeu(), i = j.phares.filter((p) => p.n >= -1).map((p) => p.ile).find((i) => i.biome === k); j.partie.heure = [.12, .2, .47, .08][k]; const s = j.monde.gen.sol(i.x + 14, i.z + 10) ?? { haut: 60 }; j.joueur.avance = () => {}; Object.assign(j.joueur, { x: i.x + 27, y: s.haut + 13, z: i.z + 27 }); j.lacet = .78; j.tangage = -.35; }, k);
-    await page.waitForFunction(() => { const j = essai.jeu(); return j.monde.avancement(j.joueur.x, j.joueur.z, 2) >= 1; }, null, { timeout: 90000 }); await page.waitForTimeout(2500); await photo('biome-' + nom);
+  await J(() => { [...document.querySelectorAll('button')].find((x) => x.textContent === 'Reprendre')?.click(); essai.jeu().joueur.avance = () => {}; });
+  // Un point de vue par paysage, plus une rive.
+  for (const [k, nom, heure] of [[0, 'bocage', .1], [1, 'foret', .2], [2, 'lande', .44], [3, 'dunes', .3], [4, 'cretes', .12], [9, 'rive', .06]]) {
+    const vu = await J(([k, heure]) => {
+      const j = essai.jeu(), g = j.monde.gen; let best = null, bs = -1;
+      for (let n = 0; n < 2500; n++) { const a = n * 2.4, d = 20 + n * .35, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d), c = g.sol(x, z); if (k === 9 ? c.haut !== 35 : c.biome !== k) continue;
+        let t = 0; for (let i = 6; i < 46; i += 8) { const e = g.sol(x, z - i); if (k === 9 ? e.haut < 34 : e.biome === k) t++; if (e.haut > c.haut + 6 && k !== 4) t -= 2; } if (t > bs) { bs = t; best = [x, c.haut, z]; } if (bs >= 5) break; }
+      if (!best) return false;
+      j.partie.heure = heure; Object.assign(j.joueur, { x: best[0] + .5, y: best[1] + (k === 9 ? 2.2 : k === 4 ? 9 : 5), z: best[2] + .5 }); j.lacet = 0; j.tangage = -.12; return true;
+    }, [k, heure]);
+    if (!vu) { console.log('paysage absent près du départ :', nom); continue; }
+    await page.waitForFunction(() => { const j = essai.jeu(); return j.monde.avancement(j.joueur.x, j.joueur.z, 3) >= 1; }, null, { timeout: 60000 }); 
+    // Se dégage des feuillages avant la photo.
+    await J(() => { const j = essai.jeu(), q = j.joueur, libre = () => [0, 1, 2, 3, 4, 5, 6, 7, 8].every((k) => [-1, 0, 1].every((l) => !j.monde.bloc(Math.floor(q.x + l), Math.floor(q.y + 1.6), Math.floor(q.z - k)))); for (let n = 0; n < 14 && !libre(); n++) q.y++; if (q.y > j.monde.gen.haut(Math.floor(q.x), Math.floor(q.z)) + 7) j.tangage = -.35; });
+    await page.waitForTimeout(1800); await photo('biome-' + nom);
   }
   }
   console.log(quoi, 'triangles', await J(() => essai.rendu.info.render.triangles), 'appels', await J(() => essai.rendu.info.render.calls), 'créatures', await J(() => essai.jeu().faune.liste.length));

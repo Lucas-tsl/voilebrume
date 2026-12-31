@@ -6,7 +6,7 @@ import { Generateur, H, T, idx } from './worldgen';
 interface Parcelle {
   cx: number; cz: number; k: string; blocs: Uint8Array | null;
   version: number; faite: number; enCours: boolean; urgent: boolean;
-  opaque: THREE.Mesh | null; clair: THREE.Mesh | null;
+  opaque: THREE.Mesh | null; profond: THREE.Mesh | null; clair: THREE.Mesh | null;
 }
 export type Modifs = Record<string, Record<number, number>>;
 const cle = (x: number, z: number) => `${x},${z}`;
@@ -56,6 +56,13 @@ export class Monde {
     return p?.blocs ? p.blocs[idx(x - cx * T, y, z - cz * T)] : 0;
   }
   solide(x: number, y: number, z: number) { return BLOQUE[this.bloc(x, y, z)] !== 0; }
+  eau(x: number, y: number, z: number) { return this.bloc(Math.floor(x), Math.floor(y), Math.floor(z)) === B.EAU; }
+  /** Libère un bloc ; l'eau voisine s'y engouffre et tombe jusqu'au fond. */
+  creuse(x: number, y: number, z: number) {
+    const m = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]].some(([i, j, k]) => this.bloc(x + i, y + j, z + k) === B.EAU);
+    this.pose(x, y, z, m ? B.EAU : 0);
+    for (let j = y - 1; m && j > 1 && this.bloc(x, j, z) === 0; j--) this.pose(x, j, z, B.EAU);
+  }
   /** Pour les monstres, le rideau de brume est un mur. */
   mur(x: number, y: number, z: number) { return this.bloc(x, y, z) !== 0; }
   /** Un plafond opaque se trouve-t-il au-dessus ? */
@@ -89,6 +96,7 @@ export class Monde {
 
   actualise(px: number, pz: number) {
     const cx = Math.floor(px / T), cz = Math.floor(pz / T);
+    for (const p of this.parcelles.values()) if (p.profond) p.profond.visible = Math.max(Math.abs(p.cx - cx), Math.abs(p.cz - cz)) <= 3;
     for (const p of this.parcelles.values()) if (p.urgent && !p.enCours) this.demande(p);
     for (const [dx, dz] of this.spirale) {
       const o = this.libre();
@@ -96,7 +104,7 @@ export class Monde {
       const k = cle(cx + dx, cz + dz);
       let p = this.parcelles.get(k);
       if (!p) {
-        p = { cx: cx + dx, cz: cz + dz, k, blocs: null, version: 1, faite: 0, enCours: false, urgent: false, opaque: null, clair: null };
+        p = { cx: cx + dx, cz: cz + dz, k, blocs: null, version: 1, faite: 0, enCours: false, urgent: false, opaque: null, profond: null, clair: null };
         this.parcelles.set(k, p); o.charge++;
         o.w.postMessage({ t: 'gen', k, cx: p.cx, cz: p.cz });
       } else if (p.faite < p.version && !p.enCours && dx * dx + dz * dz <= (this.rayon + 0.5) ** 2) this.demande(p);
@@ -152,11 +160,13 @@ export class Monde {
       return m;
     };
     p.opaque = fait(d.opaque, this.mats.opaque, false);
+    p.profond = fait(d.profond, this.mats.opaque, false);
+    if (p.profond) p.profond.castShadow = false;
     p.clair = fait(d.clair, this.mats.clair, true);
   }
   private retire(p: Parcelle) {
-    for (const m of [p.opaque, p.clair]) if (m) { this.groupe.remove(m); m.geometry.setIndex(null); m.geometry.dispose(); }
-    p.opaque = p.clair = null;
+    for (const m of [p.opaque, p.profond, p.clair]) if (m) { this.groupe.remove(m); m.geometry.setIndex(null); m.geometry.dispose(); }
+    p.opaque = p.profond = p.clair = null;
   }
 
   /** Part des parcelles proches déjà visibles, de 0 à 1. */
@@ -175,7 +185,7 @@ export class Monde {
     let n = [0, 0, 0];
     for (let t = 0; t <= max;) {
       const b = this.bloc(p[0], p[1], p[2]);
-      if (b) return { x: p[0], y: p[1], z: p[2], n, b, t };
+      if (b && b !== B.EAU) return { x: p[0], y: p[1], z: p[2], n, b, t };
       const i = tm[0] < tm[1] ? (tm[0] < tm[2] ? 0 : 2) : tm[1] < tm[2] ? 1 : 2;
       t = tm[i]; tm[i] += dt[i]; p[i] += pas[i]; n = [0, 0, 0]; n[i] = -pas[i];
     }

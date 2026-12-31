@@ -25,7 +25,7 @@ describe('génération', () => {
   it('offre assez d’éclats pour raviver tous les phares', () => {
     const g = new Generateur(5);
     let n = 0;
-    for (let x = -8; x <= 8; x++) for (let z = -8; z <= 8; z++) for (const b of g.parcelle(x, z)) if (b === B.ECLAT) n++;
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) for (const b of g.parcelle(x, z)) if (b === B.ECLAT) n++;
     expect(n).toBeGreaterThan(26 * 3);
   });
   it('dispose un souffleur dégagé sur chaque île', () => {

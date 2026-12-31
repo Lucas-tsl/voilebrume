@@ -1,8 +1,8 @@
 {
   "name": "voilebrume",
   "productName": "Voilebrume",
-  "version": "0.2.0",
-  "description": "Un monde de blocs original : des îles suspendues au-dessus d'une mer de brume.",
+  "version": "0.3.0",
+  "description": "Un monde de blocs original : forêts, crêtes, rivières et grottes, et cinq phares à raviver.",
   "license": "MIT",
   "author": "Lucas-tsl",
   "private": true,

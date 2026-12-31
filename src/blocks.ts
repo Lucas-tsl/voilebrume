@@ -22,30 +22,30 @@ const m = (nom: string, couleur: string, durete: number, son: Son, o: Partial<Ma
 export const B = {
   VIDE: 0, MOUSSE: 1, TERREAU: 2, FEUILLETEE: 3, BASALTE: 4, SEL: 5, POUDRE: 6, CORAIL: 7, LILAS: 8,
   RUBAN: 9, VOILE: 10, VERRE: 11, AMBRE: 12, ECLAT: 13, SOUFFLEUR: 14, TRESSE: 15, ONDULEE: 16,
-  LANTERNE: 17, VITRAIL: 18, SOCLE: 19, COEUR: 20, COEUR_VIF: 21, POLI: 22, CUIVRE: 23, ETOILITE: 24, RIDEAU: 25, NID: 26,
+  LANTERNE: 17, VITRAIL: 18, SOCLE: 19, COEUR: 20, COEUR_VIF: 21, POLI: 22, CUIVRE: 23, ETOILITE: 24, RIDEAU: 25, NID: 26, ROUSSE: 27, EAU: 28, NEIGE: 29,
 } as const;
 
 export const MATIERES: Matiere[] = [
   m('Vide', '#000000', Infinity, 'mou', { transparent: true, posable: false }),
-  m('Mousse-lune', '#4fae98', 0.35, 'mou'),
-  m('Terreau bleu', '#47597f', 0.4, 'mou'),
-  m('Roche feuilletée', '#8d7f9c', 0.9, 'pierre'),
-  m('Basalte strié', '#3f4358', 1.1, 'pierre'),
-  m('Sel rose', '#efa6a6', 0.7, 'cristal'),
-  m('Sel poudreux', '#f6d9cd', 0.3, 'sable'),
-  m('Corail braise', '#e8704f', 0.55, 'pierre'),
-  m('Corail lilas', '#a884cf', 0.55, 'pierre'),
-  m('Bois-ruban', '#a86f58', 0.6, 'bois'),
-  m('Feuille-voile', '#edb650', 0.2, 'mou'),
+  m('Mousse', '#87965a', 0.35, 'mou'),
+  m('Terreau', '#76553c', 0.4, 'mou'),
+  m('Roche feuilletée', '#908c84', 0.9, 'pierre'),
+  m('Basalte strié', '#4c4b4e', 1.1, 'pierre'),
+  m('Argile rose', '#cf9a80', 0.6, 'pierre'),
+  m('Sable', '#dcc796', 0.3, 'sable'),
+  m('Argile rouge', '#b2603e', 0.55, 'pierre'),
+  m('Bruyère', '#94789c', 0.35, 'mou'),
+  m('Bois-ruban', '#7d5a41', 0.6, 'bois'),
+  m('Feuille-voile', '#687f50', 0.2, 'mou'),
   m('Verre-brume', '#bfe8e6', 0.4, 'cristal', { transparent: true }),
   m('Ambre luisant', '#f59a3c', 0.8, 'cristal', { lueur: 6 }),
   m('Éclat de lueur', '#7ff5e2', 0.5, 'cristal', { lueur: 8, posable: false }),
   m('Souffleur', '#d9f2e6', Infinity, 'pierre', { lueur: 4, posable: false }),
-  m('Ruban tressé', '#c98e6a', 0.5, 'bois'),
-  m('Brique ondulée', '#e58f93', 0.8, 'pierre'),
+  m('Ruban tressé', '#b98a5c', 0.5, 'bois'),
+  m('Brique ondulée', '#bd6a50', 0.8, 'pierre'),
   m('Lanterne de brume', '#ffe3a1', 0.4, 'cristal', { lueur: 10 }),
   m('Vitrail lilas', '#c9a0f0', 0.4, 'cristal', { transparent: true, lueur: 2 }),
-  m('Pierre de phare', '#ddd6e6', Infinity, 'pierre', { posable: false }),
+  m('Pierre de phare', '#d9d3c4', Infinity, 'pierre', { posable: false }),
   m('Cœur endormi', '#54607a', Infinity, 'cristal', { posable: false }),
   m('Cœur ravivé', '#fff0b8', Infinity, 'cristal', { lueur: 10, posable: false }),
   m('Basalte poli', '#565c78', 0.9, 'pierre'),
@@ -53,6 +53,9 @@ export const MATIERES: Matiere[] = [
   m('Étoilite', '#8a7bff', 2.4, 'cristal', { palier: 2, lueur: 3 }),
   m('Rideau de brume', '#d8f0f4', 0.3, 'mou', { transparent: true }),
   m('Nid de mousse', '#e9c46a', 0.4, 'mou'),
+  m('Feuille rousse', '#b5804f', 0.2, 'mou'),
+  m('Eau', '#3f7f96', Infinity, 'mou', { transparent: true, posable: false }),
+  m('Neige', '#e4ebef', 0.25, 'sable'),
 ];
 
 /** Objets tenus en main. Leurs identifiants commencent à 100 pour ne jamais croiser une matière. */
@@ -102,5 +105,5 @@ export const RECETTES: Recette[] = [
 export const NB = MATIERES.length;
 export const OPAQUE = Uint8Array.from(MATIERES, (x) => (x.transparent ? 0 : 1));
 /** Ce qui arrête le joueur : le rideau de brume le laisse passer, pas les monstres. */
-export const BLOQUE = Uint8Array.from(MATIERES, (_, i) => (i === B.VIDE || i === B.RIDEAU ? 0 : 1));
+export const BLOQUE = Uint8Array.from(MATIERES, (_, i) => (i === B.VIDE || i === B.RIDEAU || i === B.EAU ? 0 : 1));
 export const LUEUR = Uint8Array.from(MATIERES, (x) => x.lueur);

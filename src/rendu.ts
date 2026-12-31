@@ -19,14 +19,14 @@ const defaut: Motif = (_x, _y, n) => [n(8) * 0.3 + n(24, 2) * 0.15 - 0.2, 0];
 const MOTIFS: Record<number, Motif> = {
   1: (_x, _y, n) => [(n(16) > 0.6 ? 0.12 : 0) + n(5) * 0.3 + n(32, 3) * 0.2 - 0.28, n(20, 5) > 0.88 ? 0.35 : 0],
   2: (_x, _y, n) => [n(7) * 0.3 + (n(22, 4) > 0.72 ? 0.18 : 0) - 0.2, 0],
-  3: (_x, y, n) => [vagues(y * 8 + n(4) * 1.6) * 0.24 + n(24, 2) * 0.14 - 0.22, 0],
+  3: (_x, y, n) => [vagues(y * 8 + n(4) * 1.6) * 0.13 + n(24, 2) * 0.2 + n(7, 5) * 0.14 - 0.24, 0],
   4: (x, _y, n) => [vagues(x * 12 + n(4) * 0.7) ** 3 * 0.3 + n(16, 2) * 0.12 - 0.14, 0],
   5: (x, y, n) => [Math.abs(vagues((x + y) * 5 + n(5) * 1.2) - 0.5) * 0.4 + n(24, 2) * 0.08 - 0.16, 0],
   6: (x, y, n) => [vagues(y * 9 + x * 2 + n(3) * 1.5) * 0.11 + n(40, 2) * 0.09 - 0.1, 0],
   7: (_x, _y, n) => [(Math.abs(n(9) - 0.5) < 0.07 ? 0.3 : 0) + n(5, 2) * 0.24 - 0.16, 0],
-  8: (_x, _y, n) => [(Math.abs(n(9) - 0.5) < 0.07 ? 0.25 : 0) + n(5, 2) * 0.24 - 0.14, 0],
-  9: (x, y, n) => [vagues(x * 8 + Math.sin(y * Math.PI * 4) * 0.35 + n(3) * 0.6) * 0.32 - 0.16, 0],
-  10: (x, y, n) => [vagues((x - y) * 6 + n(6) * 1.4) * 0.2 + n(16, 3) * 0.16 - 0.18, 0.06],
+  8: (_x, _y, n) => [(n(26) > 0.62 ? 0.24 : 0) + n(6, 2) * 0.3 + n(40, 4) * 0.16 - 0.32, 0],
+  9: (x, y, n) => [vagues(x * 12 + Math.sin(y * Math.PI * 4) * 0.15 + n(3) * 0.5) * 0.16 + n(20, 3) * 0.2 - 0.18, 0],
+  10: (_x, _y, n) => [(n(14) > 0.56 ? 0.16 : 0) + (n(22, 5) < 0.36 ? -0.2 : 0) + n(5, 3) * 0.26 + n(34, 2) * 0.16 - 0.24, 0.03],
   11: (_x, _y, n) => [n(4) * 0.2 - 0.05, 0.1],
   12: (_x, _y, n) => [n(6) * 0.4 - 0.2, 0.25 + n(6) * 0.75],
   13: (x, y, n) => [vagues((x + y * 2) * 8) * 0.25, 0.65 + n(8) * 0.35],
@@ -42,6 +42,9 @@ const MOTIFS: Record<number, Motif> = {
   24: (x, y, n) => { const a = Math.atan2((y * 4) % 1 - 0.5, (x * 4) % 1 - 0.5), d = Math.hypot((x * 4) % 1 - 0.5, (y * 4) % 1 - 0.5), e = d < 0.2 + 0.17 * Math.cos(a * 6) ? 1 : 0; return [e * 0.45 - 0.3 + n(12) * 0.1, e * 0.45]; },
   25: (x, _y, n) => [vagues(x * 12 + n(3)) * 0.12 - 0.04, 0.3],
   26: (x, y) => { const d = Math.hypot((x * 4) % 1 - 0.5, (y * 4) % 1 - 0.5), a = Math.atan2((y * 4) % 1 - 0.5, (x * 4) % 1 - 0.5); return [vagues(d * 7 + a / 6.283) * 0.4 - 0.25, 0]; },
+  27: (_x, _y, n) => [(n(14) > 0.56 ? 0.16 : 0) + (n(22, 5) < 0.36 ? -0.2 : 0) + n(5, 3) * 0.26 + n(34, 2) * 0.16 - 0.24, 0.02],
+  28: (_x, y, n) => [vagues(n(4) * 3 + y * 2) * 0.16 - 0.08, 0.05],
+  29: (_x, _y, n) => [n(8) * 0.06 + n(32, 2) * 0.05 - 0.06, 0],
   22: (x, y, n) => { const d = Math.max(Math.abs((x * 4) % 1 - 0.5), Math.abs((y * 4) % 1 - 0.5)); return [(d > 0.36 && d < 0.4 ? 0.2 : 0) + n(12) * 0.07 - 0.04, 0]; },
 };
 
@@ -85,7 +88,7 @@ export function pastilles(data: Uint8Array): string[] {
 export const U = {
   uTemps: { value: 0 }, uHaze: { value: new THREE.Color() }, uHazeSol: { value: new THREE.Color() },
   uSoleil: { value: new THREE.Vector3(0, 1, 0) }, uPortee: { value: 180 }, uJour: { value: 1 },
-  uBrumeY: { value: 6 }, uCible: { value: new THREE.Vector4(0, -99, 0, 0) },
+  uBrumeY: { value: -40 }, uCible: { value: new THREE.Vector4(0, -99, 0, 0) },
 };
 
 const BRUME_GLSL = /* glsl */ `
@@ -146,6 +149,7 @@ diffuseColor.rgb *= tx.rgb;
 // Arêtes libres adoucies : chaque bloc exposé paraît poli par le vent.
 vec4 bord = vec4((vMasque & 1) != 0 ? vUvB.x : 1., (vMasque & 2) != 0 ? 1. - vUvB.x : 1., (vMasque & 4) != 0 ? vUvB.y : 1., (vMasque & 8) != 0 ? 1. - vUvB.y : 1.);
 vec4 kb = 1. - smoothstep(0., .2, bord);
+if (vCouche > 27.5 && vCouche < 28.5) kb = vec4(0.);
 vec3 incl = FT[vFace] * (kb.y - kb.x) + FB[vFace] * (kb.w - kb.z);
 float arete = max(max(kb.x, kb.y), max(kb.z, kb.w));
 diffuseColor.rgb *= 1. + arete * .16;`)
@@ -164,7 +168,13 @@ if (max(dcib.x, max(dcib.y, dcib.z)) < .5) {
   totalEmissiveRadiance += vec3(.45, 1., .9) * (arete * .22 + .04 + uCible.w * (.25 + on * .6));
 }`)
         .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-${clair ? 'gl_FragColor.a = clamp(opacity * .75 + arete * .45, 0., .95);' : ''}
+${clair ? `float eau = step(27.5, vCouche) * step(vCouche, 28.5);
+gl_FragColor.a = mix(clamp(opacity * .75 + arete * .45, 0., .95), .74, eau);
+if (eau > .5) {
+  vec2 q = vMonde.xz; float w = sin(q.x * 1.3 + uTemps * 1.2 + sin(q.y * .9 + uTemps * .7)) * sin(q.y * 1.1 - uTemps * .9 + sin(q.x * .6));
+  gl_FragColor.rgb += vec3(.55, .7, .75) * smoothstep(.72, 1., w) * .16 * (uJour + .15) * vLum.x;
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, .28 * pow(1. - abs(normalize(vMonde - cameraPosition).y), 3.));
+}` : ''}
 gl_FragColor.rgb = voileDeBrume(gl_FragColor.rgb, vMonde);`);
     };
     return mat;
@@ -257,8 +267,8 @@ void main(){
     const s = U.uSoleil.value.set(Math.cos(a) * 0.86, e, 0.42).normalize();
     const jour = THREE.MathUtils.smoothstep(e, -0.12, 0.35), rase = Math.exp(-((e / 0.24) ** 2));
     const c = (n: string, j: string, r: string, out: THREE.Color) => out.set(n).lerp(TMP.set(j), jour).lerp(TMP.set(r), rase * 0.8);
-    c('#0b1230', '#2f7f98', '#5a4a8c', this.uc.uZenith.value);
-    c('#1f2c55', '#b9d8d6', '#f08a78', U.uHaze.value);
+    c('#0b1230', '#3d7fc0', '#5a5f9c', this.uc.uZenith.value);
+    c('#1f2c55', '#bcd6e6', '#eda27c', U.uHaze.value);
     c('#33507a', '#fff0cf', '#ffc070', U.uHazeSol.value);
     U.uJour.value = jour; this.uc.uNuit.value = 1 - jour; this.uc.uAurore.value = aurore;
     this.uc.uLune.value.set(-s.x, -s.y + 0.25, -s.z).normalize();
@@ -271,7 +281,8 @@ void main(){
     const dir = deNuit ? this.uc.uLune.value : s, pas = 116 / 2048;
     const t = this.soleil.target.position.set(Math.round(cam.x / pas) * pas, Math.round(cam.y / pas) * pas, Math.round(cam.z / pas) * pas);
     this.soleil.position.copy(t).addScaledVector(dir, 130);
-    this.mer.position.set(cam.x, U.uBrumeY.value, cam.z);
+    // Sous terre, ce grand disque passerait devant le sol des grottes : on le masque.
+    this.mer.visible = cam.y > 30; this.mer.position.set(cam.x, -20, cam.z);
   }
 }
 const TMP = new THREE.Color();

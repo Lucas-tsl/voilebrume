@@ -86,3 +86,4 @@ input[type=range] { width: 100%; accent-color: var(--abricot); }
 .partie small, .recette small { opacity: .85; }
 .modes { display: grid; gap: 9px; margin-bottom: 16px; }
 .modes button { text-align: left; } .modes small { display: block; font-weight: 400; }
+#onde { position: fixed; inset: 0; pointer-events: none; background: #1d5870a8; }

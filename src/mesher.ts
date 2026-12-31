@@ -17,7 +17,7 @@ export const FACES: { n: number; t: number; b: number; N: number[]; T: number[];
   { n: -DZ, t: DY, b: DX, N: [0, 0, -1], T: [0, 1, 0], B: [1, 0, 0] },
 ];
 
-export interface Maillage { opaque: Uint8Array; clair: Uint8Array; yMin: number; yMax: number }
+export interface Maillage { opaque: Uint8Array; profond: Uint8Array; clair: Uint8Array; yMin: number; yMax: number }
 
 const ciel = new Uint8Array(VOL), halo = new Uint8Array(VOL);
 
@@ -41,7 +41,7 @@ export function eclaire(b: Uint8Array) {
   const fc: number[][] = Array.from({ length: 11 }, () => []), fh: number[][] = Array.from({ length: 11 }, () => []);
   for (let c = 0; c < A; c++) {
     for (let i = c + (H - 1) * A; i >= 0 && !OPAQUE[b[i]]; i -= A) ciel[i] = 10;
-    // La mer de brume éclaire doucement le dessous des îles.
+    // La mer de brume éclaire doucement le dessous des surplombs, si le fond est ouvert.
     for (let i = c; i < VOL && !OPAQUE[b[i]] && ciel[i] < 6; i += A) { ciel[i] = 6; fc[6].push(i); }
   }
   for (let i = 0; i < VOL; i++) {
@@ -60,14 +60,15 @@ let tampon = new Uint8Array(1 << 20);
 export function maille(b: Uint8Array): Maillage {
   eclaire(b);
   let yMin = H, yMax = 0;
-  const passe = (transp: boolean) => {
+  // `profond` : faces sans aucune lumière du ciel, inutiles à dessiner de loin.
+  const passe = (transp: boolean, sombre = false) => {
     let o = 0;
     for (let y = 1; y < H - 1; y++) for (let z = 0; z < T; z++) for (let x = 0; x < T; x++) {
       const i = x + M + (z + M) * W + y * A, m = b[i];
       if (!m || !!OPAQUE[m] === transp) continue;
       for (let f = 0; f < 6; f++) {
         const F = FACES[f], j = i + F.n, vo = b[j];
-        if (OPAQUE[vo] || (transp && vo === m)) continue;
+        if (OPAQUE[vo] || (transp && vo === m) || (!transp && (ciel[j] === 0) !== sombre)) continue;
         if (y < yMin) yMin = y; if (y > yMax) yMax = y;
         const lib = (k: number) => (OPAQUE[b[k]] ? 0 : 1);
         const masque = lib(i - F.t) | (lib(i + F.t) << 1) | (lib(i - F.b) << 2) | (lib(i + F.b) << 3);
@@ -95,6 +96,6 @@ export function maille(b: Uint8Array): Maillage {
     }
     return tampon.slice(0, o);
   };
-  const opaque = passe(false), clair = passe(true);
-  return { opaque, clair, yMin, yMax: yMax + 1 };
+  const opaque = passe(false), profond = passe(false, true), clair = passe(true);
+  return { opaque, profond, clair, yMin, yMax: yMax + 1 };
 }

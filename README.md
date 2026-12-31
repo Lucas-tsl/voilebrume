@@ -1,15 +1,15 @@
 # Voilebrume
 
-Un jeu de blocs original, gratuit et open source, pensé pour Mac. Des îles dérivent au-dessus d'une mer de brume. Tu récoltes, tu façonnes tes outils et tes armes, tu descends dans les grottes, tu te défends contre ce qui y rôde, et tu planes d'île en île pour raviver cinq phares endormis.
+Un jeu de blocs original, gratuit et open source, pensé pour Mac. Un vaste pays de forêts, de landes, de crêtes enneigées et de rivières. Tu récoltes, tu façonnes tes outils et tes armes, tu descends dans les grottes, tu te défends contre ce qui y rôde, et tu traverses le pays pour raviver cinq phares endormis.
 
-*An original, free and open source block-building game for Mac: floating islands, caves, crafting, original creatures to fight, gliding, building, and five sleeping beacons to relight. The game is in French.*
+*An original, free and open source block-building game for Mac: a continuous land of forests, ridges, rivers and caves, crafting, original creatures to fight, gliding, building, and five sleeping beacons to relight. The game is in French.*
 
-![Orgues d'ambre](docs/orgues.jpg)
+![Bocage](docs/bocage.jpg)
 
 | | |
 | --- | --- |
-| ![Jardin de corail](docs/corail.jpg) | ![Aurore après le réveil des phares](docs/nuit.jpg) |
-| ![Rongelueur](docs/rongelueur.jpg) | ![Grande salle sous une île](docs/grotte.jpg) |
+| ![Lande rousse](docs/lande.jpg) | ![Rivière](docs/rive.jpg) |
+| ![Rongelueur](docs/rongelueur.jpg) | ![Grotte](docs/grotte.jpg) |
 
 ## Jouer sur Mac
 
@@ -25,6 +25,7 @@ Les touches suivent la position physique du clavier : Z Q S D sur AZERTY, W A S 
 | --- | --- |
 | Se déplacer, courir | Z Q S D, Maj |
 | Sauter, puis planer | Espace, maintenu en l'air |
+| Remonter dans l'eau | Espace |
 | Frapper, ou creuser en maintenant | Clic gauche |
 | Poser, parer, manger, bâtir un plan | Clic droit ou R |
 | Raviver un phare, saluer une créature, dormir | F |
@@ -37,15 +38,15 @@ Les touches suivent la position physique du clavier : Z Q S D sur AZERTY, W A S 
 
 1. Récolte du bois-ruban sur un tronc, puis de la roche feuilletée sous le terreau.
 2. Façonne un diapason pour creuser plus vite et un éventail pour te défendre.
-3. Descends dans le puits de l'île. Le cuivre-chant est à mi-profondeur, l'étoilite tout au fond.
+3. Cherche un gouffre ou une grotte à flanc de colline. Le cuivre-chant est à mi-profondeur, l'étoilite tout au fond.
 4. Fabrique des lanternes : elles tiennent les échassiers à distance et empêchent les menaces d'apparaître autour.
-5. Rassemble des éclats de lueur et vole jusqu'à un phare.
+5. Rassemble des éclats de lueur et rejoins un phare. Les souffleurs te lancent en vol plané.
 
 | Menace | Où | Comment la battre |
 | --- | --- | --- |
 | Rongelueur | Grottes | Son anneau s'élargit avant de mordre : pare ou recule |
 | Échassier de brume | Dehors, la nuit | Lent, il fuit la lumière des lanternes |
-| Crachesel | Grottes et nuit | Immobile, il crache du sel : approche en biais ou tire à la fronde |
+| Crachesel | Grottes et nuit | Immobile, il crache des éclats : approche en biais ou tire à la fronde |
 
 Trois modes sont proposés : voyage, voyage paisible (sans menaces) et atelier libre (tout est illimité).
 
@@ -67,14 +68,14 @@ npm run mac      # fabrique les archives Mac dans release/
 
 ## Comment ça marche
 
-- `src/worldgen.ts` crée les îles, la végétation et les phares à partir d'une graine.
+- `src/worldgen.ts` crée le relief, les rivières, les grottes, la végétation et les phares à partir d'une graine.
 - `src/mesher.ts` calcule la lumière et la géométrie dans des Web Workers.
 - `src/rendu.ts` peint les textures et dessine le ciel, la brume et les arêtes polies.
-- `src/joueur.ts` gère la marche et le vol plané.
+- `src/joueur.ts` gère la marche, la nage et le vol plané.
 - `src/menaces.ts` anime les créatures hostiles, `src/outils.ts` les objets tenus et les plans de construction.
 - `src/audio.ts` synthétise les sons et une musique qui s'enrichit à chaque phare.
 
-Les parties sont enregistrées sur l'ordinateur. Le jeu fonctionne sans connexion et n'envoie aucune donnée.
+Les parties sont enregistrées sur l'ordinateur. Celles de la version 0.2 et avant (les îles) restent listées mais ne s'ouvrent plus. Le jeu fonctionne sans connexion et n'envoie aucune donnée.
 
 ## Licence
 

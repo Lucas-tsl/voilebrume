@@ -76,6 +76,6 @@ export function passerelle(x: number, y: number, z: number, dx: number, dz: numb
 /** Bâtit sans rien écraser ni enfermer le joueur dans un bloc. */
 export function batit(m: Monde, plan: Bati, libre: (x: number, y: number, z: number) => boolean) {
   let n = 0;
-  for (const [x, y, z, b] of plan) if (!m.bloc(x, y, z) && libre(x, y, z) && m.pose(x, y, z, b)) n++;
+  for (const [x, y, z, b] of plan) if ((!m.bloc(x, y, z) || m.bloc(x, y, z) === B.EAU) && libre(x, y, z) && m.pose(x, y, z, b)) n++;
   return n;
 }

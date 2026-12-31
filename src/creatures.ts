@@ -79,9 +79,9 @@ export class Faune {
   private peuple(px: number, pz: number) {
     const n = (e: Espece) => this.liste.filter((c) => c.espece === e).length;
     const a = Math.random() * 6.283, d = 22 + Math.random() * 45, x = Math.floor(px + Math.cos(a) * d) + 0.5, z = Math.floor(pz + Math.sin(a) * d) + 0.5;
-    if (n('voilier') < 3) { this.nait('voilier', px + Math.cos(a) * 70, 56 + Math.random() * 24, pz + Math.sin(a) * 70); return; }
+    if (n('voilier') < 3) { this.nait('voilier', px + Math.cos(a) * 70, 74 + Math.random() * 20, pz + Math.sin(a) * 70); return; }
     const y = this.monde.solSous(x, 103, z);
-    if (y === null || !this.monde.charge(x, z)) return;
+    if (y === null || !this.monde.charge(x, z) || this.monde.eau(x, y, z)) return;
     if (n('dodeline') < 7) this.nait('dodeline', x, y, z);
     else if (n('lampillon') < 10) this.nait('lampillon', x, y + 2 + Math.random() * 3, z);
   }
@@ -108,8 +108,8 @@ export class Faune {
       const nx = c.x - Math.sin(c.cap) * v * dt, nz = c.z - Math.cos(c.cap) * v * dt;
       if (c.espece === 'dodeline') {
         const s = this.monde.solSous(nx, c.y + 1.2, nz);
-        // Une dodeline ne quitte jamais son île et ne grimpe qu'un bloc.
-        if (s === null || s < c.y - 2.2 || this.monde.solide(Math.floor(nx), Math.floor(s) , Math.floor(nz))) c.cap += 2 * dt + (v ? 0.6 : 0);
+        // Une dodeline évite l'eau et les à-pics, et ne grimpe qu'un bloc.
+        if (s === null || s < c.y - 2.2 || this.monde.eau(nx, s, nz) || this.monde.solide(Math.floor(nx), Math.floor(s) , Math.floor(nz))) c.cap += 2 * dt + (v ? 0.6 : 0);
         else { c.x = nx; c.z = nz; }
         const sol = this.monde.solSous(c.x, c.y + 1.2, c.z);
         if (sol !== null) c.y += (sol - c.y) * Math.min(1, dt * 12);
