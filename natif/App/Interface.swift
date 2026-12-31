@@ -214,8 +214,9 @@ private struct Besace: View {
         let p = s.jeu.partie, c = p.contenu, id = vu ?? (p.actif != 0 ? p.actif : c.first)
         HStack { Text(titre).font(titreP(28)); if !p.libre { Text("Flamme de rang \(p.rang) · encore \(p.resteAvantRang) braises avant le suivant").font(texteP(13)).opacity(0.8) }; Spacer(); Button("Refermer") { s.joue() }.buttonStyle(Bouton()) }
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 24) { contenu(p, c).frame(width: 330); fiche(p, id).frame(width: 280); atelier(p).frame(width: 400) }
-            VStack(alignment: .leading, spacing: 20) { contenu(p, c); fiche(p, id); atelier(p) }
+            HStack(alignment: .top, spacing: 24) { contenu(p, c).frame(width: 310); fiche(p, id).frame(width: 270); atelier(p).frame(width: 400) }
+            // Fenêtre étroite : l'atelier sur lequel on vient d'agir passe en premier.
+            VStack(alignment: .leading, spacing: 20) { if s.jeu.atelierOuvert != nil { atelier(p) }; contenu(p, c); fiche(p, id); if s.jeu.atelierOuvert == nil { atelier(p) } }
         }
     }
     private var titre: String {
@@ -269,7 +270,7 @@ private struct Besace: View {
         }
     }
     private func effet(_ id: Int, _ k: Int) -> String {
-        if id == 0 { return k == 0 ? "un capuchon de veille" : k == 1 ? "une mante" : "des guêtres de mousse" }
+        if id == 0 { return k == 0 ? "à porter : capuchon de veille" : k == 1 ? "à porter : une mante" : "à porter : guêtres de mousse" }
         if id == O.capuchon { return "ravive la flamme" }
         if id == O.guetres { return "pas 15 % plus vif" }
         return "amortit \(Int(OBJETS[id]?.force ?? 0)) % des coups"
