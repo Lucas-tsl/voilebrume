@@ -23,6 +23,11 @@ jobs:
         run: cd natif && ./build/Build/Products/Release/Voilebrume.app/Contents/MacOS/Voilebrume --parcours "$PWD/captures"
         timeout-minutes: 3
       - run: cd natif/build/Build/Products/Release && codesign --verify --deep --strict Voilebrume.app && ditto -c -k --keepParent Voilebrume.app ../../../../Voilebrume-Mac.zip
+      - name: Images dans le journal
+        if: always()
+        run: |
+          cd natif/captures && mkdir -p petit
+          for f in *.jpg; do sips -Z 1100 -s formatOptions 62 "$f" --out "petit/$f" >/dev/null; base64 -i "petit/$f" | fold -w 4000 | sed "s/^/IMG:$f:/"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: captures, path: natif/captures }

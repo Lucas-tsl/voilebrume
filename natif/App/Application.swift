@@ -95,8 +95,11 @@ import UniformTypeIdentifiers
         for _ in 0..<60 where s.ecran != .jeu { await attends(0.5) }
         verifie(s.ecran == .jeu, "le monde se charge"); await attends(3); await image("ecran-3-jeu")
         let x = s.jeu.joueur.x, z = s.jeu.joueur.z; touche(13, true); await attends(1.5); touche(13, false); verifie(hypot(s.jeu.joueur.x - x, s.jeu.joueur.z - z) > 1, "le clavier fait avancer")
-        s.jeu.tourne(0, 1.2); await attends(0.3); let c = s.jeu.cible; souris(.leftMouseDown); verifie(s.entrees.creuse, "le clic atteint la scène"); await attends(3); souris(.leftMouseUp)
-        verifie(c.map { s.jeu.monde.bloc($0.x, $0.y, $0.z) == 0 } ?? false, "le clic maintenu creuse"); verifie(!s.jeu.partie.contenu.isEmpty, "la récolte arrive dans la besace")
+        // Un sol naturel, à l'air libre, loin du phare.
+        let m = s.jeu.monde, f = s.jeu.phares[0]
+        sol: for d in 12..<40 { let px = f.x + d, pz = f.z + 3, h = m.gen.haut(px, pz); if h > MER + 1, m.bloc(px, h, pz) == B.mousse, (1...4).allSatisfy({ m.bloc(px, h + $0, pz) == 0 }) { s.jeu.joueur.x = Double(px) + 0.5; s.jeu.joueur.y = Double(h) + 1; s.jeu.joueur.z = Double(pz) + 0.5; break sol } }
+        await attends(0.6); s.jeu.tangage = 0; s.jeu.tourne(0, 1.1); await attends(0.3); let c = s.jeu.cible; souris(.leftMouseDown); verifie(s.entrees.creuse, "le clic atteint la scène"); await attends(3); souris(.leftMouseUp)
+        print("visé :", c.map { nomDe($0.b) } ?? "rien"); verifie(c.map { s.jeu.monde.bloc($0.x, $0.y, $0.z) == 0 } ?? false, "le clic maintenu creuse"); verifie(!s.jeu.partie.contenu.isEmpty, "la récolte arrive dans la besace")
         touche(18, true); s.jeu.partie.choix = 0; let n = s.jeu.partie.nb(s.jeu.partie.actif); s.jeu.tourne(0, -0.5); await attends(0.3); souris(.rightMouseDown); await attends(0.4); souris(.rightMouseUp); verifie(s.jeu.partie.nb(s.jeu.partie.actif) < n, "le clic droit pose")
         touche(14, true); touche(14, false); await attends(0.5); verifie(s.ecran == .sac, "E ouvre la besace"); await image("ecran-4-besace"); touche(53, true); touche(53, false); verifie(s.ecran == .jeu, "Échap referme la besace")
         await attends(0.2); touche(53, true); touche(53, false); await attends(0.5); verifie(s.ecran == .pause, "Échap met en pause"); await image("ecran-5-pause"); s.ecran = .reglages(true); await attends(0.4); await image("ecran-6-reglages")
