@@ -14,11 +14,11 @@ private struct Carreau {
     init(_ c: UInt32, _ t: Int, em: Double = 0, br: Double = 0.1, h: Double = 0) { self.c = c; self.t = t; self.em = em; self.br = br; self.h = h }
 }
 
-/// Matières peintes par calcul, carreau par carreau : une grille de 16 carreaux par bloc, la même pour toutes,
+/// Matières peintes par calcul, carreau par carreau : une grille de 32 carreaux par bloc, la même pour toutes,
 /// et trois dessins par matière (dessus, flanc, dessous) pour que chaque bloc se lise d'un coup d'œil.
 public struct Textures: Sendable {
     /// Carreaux par côté de bloc.
-    public static let grille = 16
+    public static let grille = 32
     /// Points par côté : chaque carreau est agrandi net, puis filtré seulement au loin.
     public static let cote = 128
     public static let faces = 3
@@ -29,9 +29,9 @@ public struct Textures: Sendable {
     /// Pente x, pente y, creux, brillance.
     public let relief: [UInt8]
 
-    /// Le carreau (x, y) de la matière m ; y monte avec la hauteur du bloc sur les flancs.
-    private static func carreau(_ m: Int, _ face: Int, _ x: Int, _ y: Int) -> Carreau {
-        let G = grille, base = MATIERES[m].couleur
+    /// Dessins simples sur une trame de 16, pour les matières façonnées ; chaque case couvre 2 × 2 carreaux.
+    private static func motif16(_ m: Int, _ face: Int, _ x: Int, _ y: Int) -> Carreau {
+        let G = 16, base = MATIERES[m].couleur
         func al(_ s: Int, _ a: Int, _ b: Int) -> Double { hash(m * 131 + s, ((a % G) + G) % G, ((b % G) + G) % G) }
         func nb(_ f: Int, _ s: Int) -> Double { bp(m * 97 + s, (Double(x) + 0.5) / Double(G) * Double(f), (Double(y) + 0.5) / Double(G) * Double(f), f) }
         func paliers(_ v: Double, _ a: Double, _ b: Double) -> Int { v < a ? -1 : v > b ? 1 : 0 }
@@ -153,6 +153,113 @@ public struct Textures: Sendable {
         case B.nid: let cerne = Int(rayon * 1.1) % 2 == 0; return Carreau(base, cerne ? 1 : a > 0.9 ? -2 : -1, br: 0.08, h: cerne ? 0.4 : -0.4)
         case B.eau: return Carreau(base, 0, br: 1)
         default: return Carreau(base, paliers(nb(3, 1), 0.36, 0.64))
+        }
+    }
+
+    /// Le carreau (x, y) de la matière m ; y monte avec la hauteur du bloc sur les flancs.
+    private static func carreau(_ m: Int, _ face: Int, _ x: Int, _ y: Int) -> Carreau {
+        let G = grille, base = MATIERES[m].couleur
+        func al(_ s: Int, _ a: Int, _ b: Int) -> Double { hash(m * 131 + s, ((a % G) + G) % G, ((b % G) + G) % G) }
+        func nbp(_ f: Int, _ s: Int, _ i: Int, _ j: Int) -> Double { bp(m * 97 + s, (Double(i) + 0.5) / Double(G) * Double(f), (Double(j) + 0.5) / Double(G) * Double(f), f) }
+        func nb(_ f: Int, _ s: Int) -> Double { nbp(f, s, x, y) }
+        let a = al(2, x, y), dx = Double(x) - 15.5, dy = Double(y) - 15.5, rayon = hypot(dx, dy), carre = max(abs(dx), abs(dy))
+        /// Cellule la plus proche sur une trame de 8 : numéro, écart au germe, distance au joint.
+        func cellule(_ s: Int, _ i: Int, _ j: Int) -> (id: Int, ex: Double, ey: Double, joint: Double) {
+            var d1 = 1e9, d2 = 1e9, id = 0, ex = 0.0, ey = 0.0; let gi = Int((Double(i) / 8).rounded(.down)), gj = Int((Double(j) / 8).rounded(.down))
+            for b in gj - 1...gj + 1 { for c in gi - 1...gi + 1 {
+                let ka = ((c % 4) + 4) % 4, kb = ((b % 4) + 4) % 4
+                let px = Double(c * 8) + 1.5 + hash(m * 97 + s, ka, kb) * 5 - Double(i), py = Double(b * 8) + 1.5 + hash(m * 97 + s + 1, ka, kb) * 5 - Double(j), d = hypot(px, py)
+                if d < d1 { d2 = d1; d1 = d; id = ka + kb * 4; ex = px; ey = py } else if d < d2 { d2 = d }
+            } }
+            return (id, ex, ey, d2 - d1)
+        }
+        func terre(_ c: UInt32 = MATIERES[B.terreau].couleur) -> Carreau {
+            let n = bp(B.terreau * 97 + 1, (Double(x) + 0.5) / 32 * 4, (Double(y) + 0.5) / 32 * 4, 4)
+            var t = n < 0.36 ? -1 : n > 0.66 ? 1 : 0
+            // Petits cailloux de deux carreaux, ombrés dessous.
+            let p = hash(B.terreau * 131 + 2, x / 2, y), q = hash(B.terreau * 131 + 2, x / 2, (y + 1) % 32)
+            if p > 0.95 { t = 2 } else if q > 0.95 { t = -2 } else if hash(B.terreau * 131 + 3, x, y) < 0.06 { t -= 1 }
+            return Carreau(c, t, br: 0.05, h: p > 0.95 ? 0.5 : 0)
+        }
+        /// Coussins de mousse : des dômes serrés, clairs au sommet, sombres dans les creux.
+        func coussin(_ fleur: Bool) -> Carreau {
+            let c = cellule(3, x, y), d = hypot(c.ex, c.ey)
+            if fleur && a > 0.9 { return Carreau(0xe6b4dc, 2, br: 0.1, h: 0.8) }
+            return Carreau(base, c.joint < 0.9 ? -2 : d < 1.7 ? 2 : d < 3.2 ? 1 : a < 0.08 ? -1 : 0, br: 0.05, h: c.joint < 0.9 ? -0.6 : 0.4)
+        }
+        /// La mousse déborde du dessus en lobes ronds ; par endroits un filament pend, perlé de rosée.
+        func couvert(_ fleur: Bool) -> Carreau {
+            if face == dessus { return coussin(fleur) }; if face == dessous { return terre() }
+            let d = G - 1 - y, lobe = x / 8, lx = Double(x % 8) - 3.5
+            let prof = 3 + Int(al(3, lobe, 0) * 3) + Int(max(0, 16 - lx * lx).squareRoot() * 1.3)
+            if d < prof {
+                if fleur && a > 0.9 { return Carreau(0xe6b4dc, 2, br: 0.1, h: 0.8) }
+                return Carreau(base, d >= prof - 1 ? -2 : d < 2 ? 1 : a > 0.88 ? 2 : a < 0.1 ? -1 : 0, br: 0.05, h: 0.6)
+            }
+            let fil = al(4, lobe, 1) > 0.45 && x % 8 == 3 + lobe % 2, bout = prof + 4 + Int(al(5, lobe, 2) * 7)
+            if fil && d < bout { return Carreau(base, -1, br: 0.05, h: 0.4) }
+            if fil && d == bout { return Carreau(0xd9f2e6, 3, em: 0.55, br: 0.9, h: 0.8) }
+            var c = terre(); if d == prof { c.t = min(c.t, -1) }; return c
+        }
+        /// Roche feuilletée : de fines strates ondulées sur le flanc, des feuillets en courbes de niveau sur le dessus.
+        func feuillets(_ c: UInt32) -> Carreau {
+            if face != flanc {
+                func k(_ i: Int, _ j: Int) -> Int { Int(nbp(3, 3, i, j) * 8) }
+                let v = k(x, y); if v != k(x + 1, y) || v != k(x, y + 1) { return Carreau(c, -2, br: 0.08, h: -1) }
+                return Carreau(c, v % 3 - 1 + (a > 0.94 ? 1 : 0), br: 0.16)
+            }
+            let yy = (y + Int(nbp(2, 7, x, 0) * 2.4)) % G, hauteurs = [3, 2, 4, 2, 3, 5, 2, 3, 4, 4]; var bas = 0, rang = 0
+            for (i, hh) in hauteurs.enumerated() where yy >= bas + hh { bas += hh; rang = i + 1 }
+            if yy == bas { return Carreau(c, -2, br: 0.08, h: -1) }
+            if rang % 3 == 1 && al(7, x, rang) > 0.93 { return Carreau(c, -2, br: 0.08, h: -0.6) }
+            return Carreau(c, Int(al(4, rang, 0) * 3) - 1 + (a > 0.93 ? 1 : a < 0.05 ? -1 : 0), br: 0.16)
+        }
+        /// Basalte : des orgues sur le flanc, leurs têtes à pans sur le dessus.
+        func orgues(_ c: UInt32) -> Carreau {
+            if face != flanc {
+                let q = cellule(3, x, y); if q.joint < 0.8 { return Carreau(c, -3, br: 0.1, h: -1) }
+                return Carreau(c, Int(hash(m * 97 + 9, q.id, 0) * 3) - 1 + (hypot(q.ex, q.ey) < 1.5 ? 1 : 0), br: 0.3)
+            }
+            let largeurs = [5, 4, 6, 5, 4, 4, 4]; var g = 0, col = 0
+            for (i, l) in largeurs.enumerated() where x >= g + l { g += l; col = i + 1 }
+            if x == g { return Carreau(c, -3, br: 0.1, h: -1) }; if x == g + 1 { return Carreau(c, 1, br: 0.3) }
+            return Carreau(c, Int(al(4, col, 0) * 3) - 1 + (al(5, col, y / 9) > 0.8 ? 1 : 0) + (a < 0.04 ? -1 : 0), br: 0.3)
+        }
+        /// Cristaux en éclats dressés, qui luisent dans leur roche.
+        func cristaux(_ hote: Carreau, em: Double) -> Carreau {
+            let q = cellule(11, x, y); if hash(m * 97 + 13, q.id, 0) < 0.42 { return hote }
+            let e = abs(q.ex) * 1.7 + abs(q.ey) * 0.62
+            if e < 1.0 { return Carreau(base, 3, em: min(1, em * 1.6), br: 0.95, h: 1) }
+            if e < 2.5 { return Carreau(base, q.ex > 0 ? 1 : -1, em: em, br: 0.9, h: 0.7) }
+            if e < 3.3 { var c = hote; c.t = -3; c.h = -0.6; return c }
+            return hote
+        }
+        switch m {
+        case B.mousse: return couvert(false)
+        case B.lilas: return couvert(true)
+        case B.terreau: return terre(base)
+        case B.feuilletee: return feuillets(base)
+        case B.basalte: return orgues(base)
+        case B.cuivre: return cristaux(feuillets(MATIERES[B.feuilletee].couleur), em: 0.3)
+        case B.etoilite: return cristaux(orgues(MATIERES[B.basalte].couleur), em: 0.5)
+        case B.ruban:
+            if face != flanc { // bout coupé : écorce autour, cernes au cœur
+                if carre > 13.4 { return Carreau(base, a > 0.5 ? -1 : -2, br: 0.08) }
+                return Carreau(0xc9a878, rayon < 1.6 ? -2 : Int(rayon * 0.62) % 2 == 0 ? 1 : -1, br: 0.14, h: 0.4)
+            }
+            // Le bois-ruban s'enroule : des rubans d'écorce en biais, un clair, un sombre, cousus d'un liseré.
+            let k = (x + y) % 8, clair = ((x + y) / 8) % 2 == 0, fibre = al(3, (x + y) % G, (x - y + G) / 3) > 0.86
+            return Carreau(clair ? 0x9a7352 : base, [-3, -1, 1, 2, 1, 0, 0, -1][k] + (fibre && k > 1 ? -1 : 0), br: 0.1, h: k == 0 ? -1 : k < 4 ? 0.5 : 0)
+        case B.voile, B.rousse:
+            // Feuilles-voiles : des écailles qui se recouvrent, bord éclairé, nervure au milieu.
+            let rang = y / 8, cx = Double((x + (rang % 2) * 4) % 8) - 3.5, r = hypot(cx, 7.5 - Double(y % 8))
+            let t = r > 7.2 ? -3 : r > 6.2 ? 2 : abs(cx) < 0.6 && r > 1.5 ? -1 : r < 3 ? -1 : a > 0.9 ? 1 : 0
+            return Carreau(base, t, em: 0.02, br: 0.18, h: r > 7.2 ? -1 : r > 6.2 ? 0.6 : 0)
+        default:
+            // Matières façonnées : le dessin sur 16, affiné d'un grain discret.
+            var c = motif16(m, face, x / 2, y / 2)
+            if c.em < 0.5 && m != B.eau && m != B.verre && al(8, x, y) > 0.93 { c.t += c.t < 2 ? 1 : -1 }
+            return c
         }
     }
 
